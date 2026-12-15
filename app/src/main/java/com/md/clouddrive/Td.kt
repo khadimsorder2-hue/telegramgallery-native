@@ -5,7 +5,6 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.os.Handler
 import android.os.Looper
-import android.util.Base64
 import android.util.Log
 import org.drinkless.tdlib.Client
 import org.drinkless.tdlib.TdApi
@@ -13,7 +12,6 @@ import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Single TDLib client wrapper for the whole app.
@@ -151,22 +149,22 @@ object Td {
     fun savedChatId(): Long = myUserId
 
     /**
-     * Decode TDLib minithumbnail (JPEG, base64) to a Bitmap.
+     * Decode TDLib minithumbnail (raw JPEG bytes) to a Bitmap.
      * Very cheap — ideal for low-RAM folder/album previews.
      */
-    val miniCache = ConcurrentHashMap<String, Bitmap>(32)
-    fun minithumbnail(b64: String?, maxDim: Int = 160): Bitmap? {
-        if (b64 == null || b64.isEmpty()) return null
-        miniCache[b64]?.let { return it }
+    private val miniByteCache = ConcurrentHashMap<Int, Bitmap>()
+    fun minithumbnail(bytes: ByteArray?, maxDim: Int = 160): Bitmap? {
+        if (bytes == null || bytes.isEmpty()) return null
+        val key = bytes.size * 31 + bytes.first()
+        miniByteCache[key]?.let { return it }
         return try {
-            val bytes = Base64.decode(b64, Base64.DEFAULT)
             val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-            if (bmp != null && (bmp.width > maxDim)) {
+            if (bmp != null && bmp.width > maxDim) {
                 val sc = maxDim.toFloat() / bmp.width
                 val scaled = Bitmap.createScaledBitmap(bmp, maxDim, (bmp.height * sc).toInt(), true)
                 bmp.recycle()
-                if (miniCache.size > 64) miniCache.clear()
-                miniCache[b64] = scaled
+                if (miniByteCache.size > 64) miniByteCache.clear()
+                miniByteCache[key] = scaled
                 scaled
             } else bmp
         } catch (e: Exception) { null }

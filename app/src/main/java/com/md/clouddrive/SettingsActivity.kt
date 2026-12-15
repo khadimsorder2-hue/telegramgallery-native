@@ -145,7 +145,7 @@ class SettingsActivity : AppCompatActivity() {
             val tv = TextView(this)
             tv.text = getString(R.string.no_sync_folders)
             tv.textSize = 12f
-            tv.setTextColor(0x80FFFFFF)
+            tv.setTextColor(0x80FFFFFF.toInt())
             list.addView(tv)
             return
         }

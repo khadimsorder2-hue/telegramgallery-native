@@ -67,7 +67,6 @@ class LoginActivity : AppCompatActivity() {
         dot2 = findViewById(R.id.dot2)
         dot3 = findViewById(R.id.dot3)
         card = findViewById(android.R.id.content)
-
         phoneInput.inputType = InputType.TYPE_CLASS_PHONE
         startGradient()
         animateCardIn()
@@ -114,10 +113,11 @@ class LoginActivity : AppCompatActivity() {
     }
 
     private fun animateCardIn() {
-        val content = card.getChildAt(0) ?: return
-        content.alpha = 0f
-        content.translationY = 60f
-        content.animate().alpha(1f).translationY(0f)
+        val content = card as? android.view.ViewGroup ?: return
+        val child = content.getChildAt(0) ?: return
+        child.alpha = 0f
+        child.translationY = 60f
+        child.animate().alpha(1f).translationY(0f)
             .setDuration(500).setInterpolator(DecelerateInterpolator(1.2f)).start()
     }
 

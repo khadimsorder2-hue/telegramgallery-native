@@ -44,7 +44,8 @@ object Prefs {
     const val K_UPLOAD_COMPRESS_IMG = "compress_images"
     const val K_UPLOAD_CHUNK_ALBUM = "album_chunk"     // photos per album message
     const val K_INCOGNITO = "incognito_screenshots"
-    const val K_FINGERPRINT = "app_lock_enabled"    const val K_DEFAULT_DEST = "default_destination"   // chat id (0 = saved messages)
+    const val K_FINGERPRINT = "app_lock_enabled"
+    const val K_DEFAULT_DEST = "default_destination"   // chat id (0 = saved messages)
     const val K_FOLDERS = "cloud_folders"              // JSON array of folder configs
     const val K_SYNC_FOLDERS = "sync_folders"          // JSON array of sync configs
     const val K_TOTAL_UP = "stat_uploads_total"

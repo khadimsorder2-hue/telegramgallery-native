@@ -111,7 +111,7 @@ class MainActivity : AppCompatActivity() {
             sd.alpha = 0f
             sd.translationY = 40f
             sd.animate().alpha(1f).translationY(0f).setDuration(220).start()
-            fab?.animate().rotation(135f).setDuration(220).start()
+            fab?.animate()?.rotation(135f)?.setDuration(220)?.start()
         } else {
             closeSpeed()
         }
@@ -125,7 +125,7 @@ class MainActivity : AppCompatActivity() {
             .setListener(object : AnimatorListenerAdapter() {
                 override fun onAnimationEnd(a: Animator) { sd.visibility = View.GONE }
             }).start()
-        fab?.animate().rotation(0f).setDuration(220).start()
+        fab?.animate()?.rotation(0f)?.setDuration(220)?.start()
     }
 
     private fun performHaptic() {
