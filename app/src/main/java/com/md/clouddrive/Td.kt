@@ -30,7 +30,6 @@ object Td {
     val mainHandler = Handler(Looper.getMainLooper())
 
     private val updateHandlers = mutableListOf<(TdApi.Object) -> Unit>()
-    private val queryIdCounter = AtomicLong(1)
 
     /** Optional single listener that receives file download progress. */
     @Volatile var fileProgressListener: ((TdApi.File) -> Unit)? = null
