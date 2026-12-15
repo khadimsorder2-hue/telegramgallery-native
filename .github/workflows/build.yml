@@ -18,13 +18,11 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install SDK packages
+      - name: Locate Android SDK build tools
         run: |
-          yes | sdkmanager "platforms;android-34" > /dev/null || true
-          yes | sdkmanager "build-tools;34.0.0" > /dev/null || true
+          echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT"
+          BT=$(ls "$ANDROID_SDK_ROOT/build-tools" | sort -V | tail -1)
+          echo "Using build-tools: $BT"
 
       - name: Decode keystore
         env:
