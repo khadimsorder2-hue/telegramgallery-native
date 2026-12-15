@@ -5,23 +5,20 @@
     android:layout_height="match_parent"
     android:orientation="vertical"
     android:background="@drawable/bg_home_gradient">
-
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
         android:gravity="center_vertical"
         android:padding="16dp">
-
         <ImageButton
             android:id="@+id/backBtn"
             android:layout_width="40dp"
             android:layout_height="40dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:src="@drawable/ic_back"
-            app:tint="@color/white"
+            android:tint="@color/white"
             android:contentDescription="@string/back" />
-
         <TextView
             android:layout_width="0dp"
             android:layout_height="wrap_content"
@@ -32,19 +29,16 @@
             android:textColor="@color/white"
             android:layout_marginLeft="8dp" />
     </LinearLayout>
-
     <ScrollView
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1">
-
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
             android:paddingLeft="20dp" android:paddingRight="20dp"
             android:paddingBottom="40dp">
-
             <!-- Sync master card -->
             <LinearLayout
                 android:layout_width="match_parent"
@@ -53,27 +47,23 @@
                 android:background="@drawable/bg_glass_card"
                 android:padding="18dp"
                 android:layout_marginBottom="14dp">
-
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="horizontal"
                     android:gravity="center_vertical">
-
                     <ImageView
                         android:layout_width="22dp"
                         android:layout_height="22dp"
                         android:src="@drawable/ic_sync"
-                        app:tint="#99FFFFFF"
+                        android:tint="#99FFFFFF"
                         android:contentDescription="@string/sync" />
-
                     <LinearLayout
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:orientation="vertical"
                         android:layout_marginLeft="12dp">
-
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
@@ -81,7 +71,6 @@
                             android:textSize="15sp"
                             android:textStyle="bold"
                             android:textColor="@color/white" />
-
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
@@ -89,13 +78,11 @@
                             android:textSize="12sp"
                             android:textColor="#80FFFFFF" />
                     </LinearLayout>
-
                     <androidx.appcompat.widget.SwitchCompat
                         android:id="@+id/swSync"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content" />
                 </LinearLayout>
-
                 <!-- synced folder list -->
                 <LinearLayout
                     android:id="@+id/syncFolderList"
@@ -103,7 +90,6 @@
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
                     android:layout_marginTop="12dp" />
-
                 <Button
                     android:id="@+id/addSyncFolderBtn"
                     android:layout_width="match_parent"
@@ -115,7 +101,6 @@
                     android:textStyle="bold"
                     android:stateListAnimator="@null" />
             </LinearLayout>
-
             <!-- sections get inserted here -->
             <LinearLayout
                 android:id="@+id/sections"

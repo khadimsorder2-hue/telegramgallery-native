@@ -4,12 +4,10 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@android:color/black">
-
     <androidx.viewpager2.widget.ViewPager2
         android:id="@+id/pager"
         android:layout_width="match_parent"
         android:layout_height="match_parent" />
-
     <!-- Top bar -->
     <LinearLayout
         android:id="@+id/topBar"
@@ -19,23 +17,20 @@
         android:gravity="center_vertical"
         android:padding="12dp"
         android:background="@drawable/bg_viewer_gradient_top">
-
         <ImageButton
             android:id="@+id/viewerBack"
             android:layout_width="40dp"
             android:layout_height="40dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:src="@drawable/ic_back"
-            app:tint="@color/white"
+            android:tint="@color/white"
             android:contentDescription="@string/back" />
-
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:orientation="vertical"
             android:layout_marginLeft="8dp">
-
             <TextView
                 android:id="@+id/viewerTitle"
                 android:layout_width="match_parent"
@@ -44,7 +39,6 @@
                 android:textStyle="bold"
                 android:textColor="@color/white"
                 android:maxLines="1" android:ellipsize="middle" />
-
             <TextView
                 android:id="@+id/viewerCounter"
                 android:layout_width="wrap_content"
@@ -52,26 +46,23 @@
                 android:textSize="11sp"
                 android:textColor="#99FFFFFF" />
         </LinearLayout>
-
         <ImageButton
             android:id="@+id/viewerDownload"
             android:layout_width="40dp"
             android:layout_height="40dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:src="@drawable/ic_download"
-            app:tint="@color/white"
+            android:tint="@color/white"
             android:contentDescription="@string/download" />
-
         <ImageButton
             android:id="@+id/viewerDelete"
             android:layout_width="40dp"
             android:layout_height="40dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:src="@drawable/ic_delete"
-            app:tint="@color/white"
+            android:tint="@color/white"
             android:contentDescription="@string/delete" />
     </LinearLayout>
-
     <!-- Loading overlay -->
     <LinearLayout
         android:id="@+id/viewerLoading"
@@ -80,12 +71,10 @@
         android:orientation="vertical"
         android:layout_gravity="center"
         android:gravity="center">
-
         <ProgressBar
             android:layout_width="44dp"
             android:layout_height="44dp"
             android:indeterminateTint="@color/primary" />
-
         <TextView
             android:id="@+id/loadingPct"
             android:layout_width="wrap_content"
@@ -94,7 +83,6 @@
             android:textColor="#B3FFFFFF"
             android:layout_marginTop="10dp" />
     </LinearLayout>
-
     <TextView
         android:id="@+id/viewerHint"
         android:layout_width="wrap_content"

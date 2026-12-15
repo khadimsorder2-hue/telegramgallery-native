@@ -3,7 +3,6 @@
     xmlns:app="http://schemas.android.com/apk/res/auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content">
-
     <!-- Hero card: Saved Messages / cloud folder -->
     <LinearLayout
         android:id="@+id/heroCard"
@@ -14,7 +13,6 @@
         android:padding="16dp"
         android:layout_marginBottom="14dp"
         android:gravity="center_vertical">
-
         <FrameLayout
             android:layout_width="56dp"
             android:layout_height="56dp">
@@ -26,16 +24,14 @@
                 android:src="@drawable/ic_folder"
                 android:padding="13dp"
                 android:background="@drawable/bg_fab_ring"
-                app:tint="@color/white" />
+                android:tint="@color/white" />
         </FrameLayout>
-
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:orientation="vertical"
             android:layout_marginLeft="14dp">
-
             <TextView
                 android:id="@+id/heroTitle"
                 android:layout_width="wrap_content"
@@ -44,7 +40,6 @@
                 android:textStyle="bold"
                 android:textColor="@color/white"
                 android:maxLines="1" android:ellipsize="end" />
-
             <TextView
                 android:id="@+id/heroCount"
                 android:layout_width="wrap_content"
@@ -53,16 +48,14 @@
                 android:textColor="#99FFFFFF"
                 android:layout_marginTop="2dp" />
         </LinearLayout>
-
         <ImageView
             android:id="@+id/heroChevron"
             android:layout_width="22dp"
             android:layout_height="22dp"
             android:src="@drawable/ic_chevron"
-            app:tint="#80FFFFFF"
+            android:tint="#80FFFFFF"
             android:contentDescription="@string/open" />
     </LinearLayout>
-
     <!-- Category card -->
     <LinearLayout
         android:id="@+id/catCard"
@@ -73,7 +66,6 @@
         android:padding="16dp"
         android:layout_marginBottom="14dp"
         android:visibility="gone">
-
         <ImageView
             android:id="@+id/catIcon"
             android:layout_width="34dp"
@@ -81,9 +73,8 @@
             android:padding="6dp"
             android:src="@drawable/ic_photo"
             android:background="@drawable/bg_cat_icon"
-            app:tint="@color/white"
+            android:tint="@color/white"
             android:contentDescription="@string/folder" />
-
         <TextView
             android:id="@+id/catTitle"
             android:layout_width="wrap_content"
@@ -93,7 +84,6 @@
             android:textStyle="bold"
             android:textColor="@color/white"
             android:maxLines="1" android:ellipsize="end" />
-
         <TextView
             android:id="@+id/catCount"
             android:layout_width="wrap_content"
@@ -102,7 +92,6 @@
             android:textColor="#99FFFFFF"
             android:layout_marginTop="2dp" />
     </LinearLayout>
-
     <!-- Shimmer placeholder while loading -->
     <LinearLayout
         android:id="@+id/shimmerRow"
@@ -113,16 +102,13 @@
         android:padding="16dp"
         android:layout_marginBottom="14dp"
         android:visibility="gone">
-
         <View
             android:layout_width="40dp" android:layout_height="40dp"
             android:background="@drawable/bg_shimmer_cell" />
-
         <View
             android:layout_width="120dp" android:layout_height="14dp"
             android:layout_marginTop="14dp"
             android:background="@drawable/bg_shimmer_cell" />
-
         <View
             android:layout_width="72dp" android:layout_height="12dp"
             android:layout_marginTop="8dp"

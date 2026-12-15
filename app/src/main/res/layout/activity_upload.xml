@@ -5,7 +5,6 @@
     android:layout_height="match_parent"
     android:orientation="vertical"
     android:background="@drawable/bg_home_gradient">
-
     <!-- Header -->
     <LinearLayout
         android:layout_width="match_parent"
@@ -13,16 +12,14 @@
         android:orientation="horizontal"
         android:gravity="center_vertical"
         android:padding="16dp">
-
         <ImageButton
             android:id="@+id/backBtn"
             android:layout_width="40dp"
             android:layout_height="40dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:src="@drawable/ic_back"
-            app:tint="@color/white"
+            android:tint="@color/white"
             android:contentDescription="@string/back" />
-
         <TextView
             android:layout_width="0dp"
             android:layout_height="wrap_content"
@@ -33,18 +30,15 @@
             android:textColor="@color/white"
             android:layout_marginLeft="8dp" />
     </LinearLayout>
-
     <ScrollView
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1">
-
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
             android:paddingLeft="20dp" android:paddingRight="20dp">
-
             <!-- destination picker -->
             <TextView
                 android:layout_width="wrap_content"
@@ -54,13 +48,11 @@
                 android:textStyle="bold"
                 android:textColor="#99FFFFFF"
                 android:layout_marginBottom="10dp" />
-
             <RadioGroup
                 android:id="@+id/destGroup"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical" />
-
             <!-- file list -->
             <TextView
                 android:id="@+id/fileListTitle"
@@ -72,7 +64,6 @@
                 android:textColor="#99FFFFFF"
                 android:layout_marginTop="20dp"
                 android:layout_marginBottom="10dp" />
-
             <LinearLayout
                 android:id="@+id/fileList"
                 android:layout_width="match_parent"
@@ -80,14 +71,12 @@
                 android:orientation="vertical" />
         </LinearLayout>
     </ScrollView>
-
     <!-- bottom action -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
         android:padding="20dp">
-
         <TextView
             android:id="@+id/progressText"
             android:layout_width="match_parent"
@@ -97,7 +86,6 @@
             android:gravity="center"
             android:layout_marginBottom="8dp"
             android:visibility="gone" />
-
         <Button
             android:id="@+id/startBtn"
             android:layout_width="match_parent"

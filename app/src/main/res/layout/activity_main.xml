@@ -1,16 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <androidx.coordinatorlayout.widget.CoordinatorLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res/auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/bg_home_gradient">
-
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:orientation="vertical">
-
         <!-- Header -->
         <LinearLayout
             android:layout_width="match_parent"
@@ -19,14 +16,12 @@
             android:gravity="center_vertical"
             android:paddingLeft="20dp" android:paddingRight="12dp"
             android:paddingTop="14dp" android:paddingBottom="10dp">
-
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:orientation="horizontal"
                 android:gravity="center_vertical">
-
                 <FrameLayout
                     android:layout_width="42dp"
                     android:layout_height="42dp">
@@ -37,16 +32,14 @@
                         android:scaleType="centerCrop"
                         android:src="@drawable/ic_upload"
                         android:background="@drawable/bg_fab_ring"
-                        app:tint="#B3FFFFFF" />
+                        android:tint="#B3FFFFFF" />
                 </FrameLayout>
-
                 <LinearLayout
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:orientation="vertical"
                     android:layout_marginLeft="12dp">
-
                     <TextView
                         android:id="@+id/greetingText"
                         android:layout_width="wrap_content"
@@ -55,7 +48,6 @@
                         android:textSize="19sp"
                         android:textStyle="bold"
                         android:textColor="@color/white" />
-
                     <TextView
                         android:id="@+id/statusLine"
                         android:layout_width="wrap_content"
@@ -66,17 +58,15 @@
                         android:layout_marginTop="1dp" />
                 </LinearLayout>
             </LinearLayout>
-
             <ImageButton
                 android:id="@+id/settingsBtn"
                 android:layout_width="42dp"
                 android:layout_height="42dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:src="@drawable/ic_settings"
-                app:tint="#CCFFFFFF"
+                android:tint="#CCFFFFFF"
                 android:contentDescription="@string/settings" />
         </LinearLayout>
-
         <!-- Storage strip -->
         <LinearLayout
             android:id="@+id/storageStrip"
@@ -88,21 +78,18 @@
             android:background="@drawable/bg_glass_card"
             android:padding="14dp"
             android:gravity="center_vertical">
-
             <ImageView
                 android:layout_width="20dp"
                 android:layout_height="20dp"
                 android:src="@drawable/ic_sync"
-                app:tint="#99FFFFFF"
+                android:tint="#99FFFFFF"
                 android:contentDescription="@string/cloud_storage" />
-
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:orientation="vertical"
                 android:layout_marginLeft="10dp">
-
                 <TextView
                     android:id="@+id/storageText"
                     android:layout_width="wrap_content"
@@ -111,7 +98,6 @@
                     android:textSize="13sp"
                     android:textStyle="bold"
                     android:textColor="@color/white" />
-
                 <TextView
                     android:id="@+id/storageSub"
                     android:layout_width="wrap_content"
@@ -121,7 +107,6 @@
                     android:textColor="#80FFFFFF"
                     android:layout_marginTop="1dp" />
             </LinearLayout>
-
             <TextView
                 android:id="@+id/syncBadge"
                 android:layout_width="wrap_content"
@@ -134,7 +119,6 @@
                 android:textStyle="bold"
                 android:textColor="#99FFFFFF" />
         </LinearLayout>
-
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/folderRecycler"
             android:layout_width="match_parent"
@@ -143,7 +127,6 @@
             android:paddingBottom="96dp"
             android:clipToPadding="false" />
     </LinearLayout>
-
     <!-- Speed dial -->
     <LinearLayout
         android:id="@+id/speedDial"
@@ -155,7 +138,6 @@
         android:layout_marginRight="20dp"
         android:layout_marginBottom="96dp"
         android:visibility="gone">
-
         <LinearLayout
             android:id="@+id/actionNewFolder"
             android:layout_width="wrap_content"
@@ -183,10 +165,9 @@
                     android:layout_height="20dp"
                     android:layout_gravity="center"
                     android:src="@drawable/ic_folder"
-                    app:tint="@color/white" />
+                    android:tint="@color/white" />
             </FrameLayout>
         </LinearLayout>
-
         <LinearLayout
             android:id="@+id/actionSyncFolder"
             android:layout_width="wrap_content"
@@ -214,10 +195,9 @@
                     android:layout_height="20dp"
                     android:layout_gravity="center"
                     android:src="@drawable/ic_folder_sync"
-                    app:tint="@color/white" />
+                    android:tint="@color/white" />
             </FrameLayout>
         </LinearLayout>
-
         <LinearLayout
             android:id="@+id/actionUpload"
             android:layout_width="wrap_content"
@@ -245,11 +225,10 @@
                     android:layout_height="20dp"
                     android:layout_gravity="center"
                     android:src="@drawable/ic_upload"
-                    app:tint="@color/white" />
+                    android:tint="@color/white" />
             </FrameLayout>
         </LinearLayout>
     </LinearLayout>
-
     <!-- Main FAB -->
     <com.google.android.material.floatingactionbutton.FloatingActionButton
         android:id="@+id/fab"
@@ -258,9 +237,8 @@
         android:layout_gravity="bottom|end"
         android:layout_margin="20dp"
         android:backgroundTint="@color/primary"
-        app:srcCompat="@drawable/ic_add"
-        app:tint="@color/white"
-        app:elevation="8dp"
-        app:fabSize="normal"
+        android:src="@drawable/ic_add"
+        android:tint="@color/white"
+        android:elevation="8dp"
         android:contentDescription="@string/upload" />
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

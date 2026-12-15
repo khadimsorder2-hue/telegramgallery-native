@@ -8,7 +8,6 @@
     android:background="@drawable/bg_glass_card"
     android:padding="12dp"
     android:layout_marginBottom="8dp">
-
     <ImageView
         android:id="@+id/fileIcon"
         android:layout_width="38dp"
@@ -16,16 +15,14 @@
         android:padding="8dp"
         android:src="@drawable/ic_attachment"
         android:background="@drawable/bg_cat_icon"
-        app:tint="@color/white"
+        android:tint="@color/white"
         android:contentDescription="@string/folder" />
-
     <LinearLayout
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_weight="1"
         android:orientation="vertical"
         android:layout_marginLeft="12dp">
-
         <TextView
             android:id="@+id/fileName"
             android:layout_width="wrap_content"
@@ -34,7 +31,6 @@
             android:textStyle="bold"
             android:textColor="@color/white"
             android:maxLines="1" android:ellipsize="middle" />
-
         <TextView
             android:id="@+id/fileSize"
             android:layout_width="wrap_content"
@@ -43,12 +39,11 @@
             android:textColor="#80FFFFFF"
             android:layout_marginTop="1dp" />
     </LinearLayout>
-
     <ImageView
         android:id="@+id/fileStatus"
         android:layout_width="20dp"
         android:layout_height="20dp"
         android:src="@drawable/ic_check"
-        app:tint="#8000D4A8"
+        android:tint="#8000D4A8"
         android:contentDescription="@string/ok" />
 </LinearLayout>
