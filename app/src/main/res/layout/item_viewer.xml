@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="#000000">
+    <ImageView android:id="@+id/fullImage"
+        android:layout_width="match_parent" android:layout_height="match_parent"
+        android:scaleType="fitCenter"
+        android:contentDescription="@string/photo"/>
+    <VideoView android:id="@+id/videoView"
+        android:layout_width="match_parent" android:layout_height="match_parent"
+        android:visibility="gone"/>
+    <TextView android:id="@+id/videoNote"
+        android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:text="@string/downloading"
+        android:textColor="#FFFFFF"/>
+</FrameLayout>

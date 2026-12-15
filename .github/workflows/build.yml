@@ -1,0 +1,71 @@
+name: Build TeleCloud Native Release APKs
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install SDK packages
+        run: |
+          yes | sdkmanager "platforms;android-34" > /dev/null || true
+          yes | sdkmanager "build-tools;34.0.0" > /dev/null || true
+
+      - name: Decode keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+        run: |
+          echo "$KEYSTORE_B64" | base64 -d > keystore/telegramgallery.keystore
+          ls -la keystore/
+
+      - name: Build release APKs
+        env:
+          KS_PASS: telegramgallery
+          KEY_PASS: telegramgallery
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+
+      - name: Zipalign + sign (apksigner v2)
+        env:
+          KS_PASS: telegramgallery
+        run: |
+          BT=$ANDROID_SDK_ROOT/build-tools/34.0.0
+          cd app/build/outputs/apk/release
+          for v in arm64-v8a armeabi-v7a; do
+            $BT/zipalign -f -p 4 app-$v-release-unsigned.apk app-$v-aligned.apk
+            $BT/apksigner sign \
+              --ks ../../../keystore/telegramgallery.keystore \
+              --ks-key-alias telegramgallery \
+              --ks-pass pass:telegramgallery \
+              --key-pass pass:telegramgallery \
+              --out TeleCloud-2.0-$v-release.apk app-$v-aligned.apk
+          done
+          ls -la TeleCloud-*.apk
+
+      - name: Upload arm64 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: TeleCloud-2.0-arm64-v8a
+          path: app/build/outputs/apk/release/TeleCloud-2.0-arm64-v8a-release.apk
+
+      - name: Upload armv7 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: TeleCloud-2.0-armeabi-v7a
+          path: app/build/outputs/apk/release/TeleCloud-2.0-armeabi-v7a-release.apk

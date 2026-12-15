@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="140dp">
+    <ImageView android:id="@+id/thumb"
+        android:layout_width="match_parent" android:layout_height="match_parent"
+        android:scaleType="centerCrop"
+        android:contentDescription="@string/photo"/>
+    <TextView android:id="@+id/videoBadge"
+        android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:layout_gravity="top|end"
+        android:layout_margin="6dp"
+        android:text="@string/video"
+        android:textSize="10sp"
+        android:paddingStart="6dp" android:paddingEnd="6dp"
+        android:paddingTop="2dp" android:paddingBottom="2dp"
+        android:background="#80000000"
+        android:textColor="#FFFFFF"
+        android:visibility="gone"/>
+</FrameLayout>

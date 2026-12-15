@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:fillViewport="true">
+    <LinearLayout
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="24dp"
+        android:gravity="center_horizontal">
+        <TextView
+            android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="@string/app_name"
+            android:textSize="32sp" android:textStyle="bold"
+            android:layout_marginTop="60dp" android:layout_marginBottom="8dp"
+            android:textColor="?attr/colorPrimary"/>
+        <TextView
+            android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="@string/login_subtitle"
+            android:textSize="14sp" android:layout_marginBottom="40dp"/>
+        <LinearLayout android:id="@+id/phoneLayout"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="vertical" android:visibility="visible">
+            <EditText android:id="@+id/phoneInput"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:hint="@string/phone_hint" android:inputType="phone"/>
+        </LinearLayout>
+        <LinearLayout android:id="@+id/codeLayout"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="vertical" android:visibility="gone">
+            <EditText android:id="@+id/codeInput"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:hint="@string/code_hint" android:inputType="number"/>
+        </LinearLayout>
+        <LinearLayout android:id="@+id/passwordLayout"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="vertical" android:visibility="gone">
+            <EditText android:id="@+id/passwordInput"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:hint="@string/password_hint" android:inputType="textPassword"/>
+        </LinearLayout>
+        <Button android:id="@+id/nextBtn"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:text="@string/next"/>
+        <TextView android:id="@+id/statusText"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="16dp" android:gravity="center"
+            android:textSize="13sp"/>
+    </LinearLayout>
+</ScrollView>
