@@ -1,14 +1,17 @@
 package com.md.clouddrive
 
+import android.content.Intent
+import android.media.AudioManager
+import android.media.MediaPlayer
+import android.net.Uri
 import android.os.Bundle
-import android.view.LayoutInflater
-import android.view.View
-import android.view.ViewGroup
-import android.widget.ImageView
-import android.widget.TextView
-import android.widget.Toast
-import android.widget.VideoView
+import android.os.Handler
+import android.os.Looper
+import android.view.*
+import android.widget.*
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.FileProvider
 import androidx.recyclerview.widget.RecyclerView
 import androidx.viewpager2.widget.ViewPager2
 import com.bumptech.glide.Glide
@@ -17,19 +20,26 @@ import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Full-screen media viewer with swipe paging.
- * Downloads full-size files via TDLib directly from Telegram.
+ * Premium full-screen viewer: photos (pinch zoom),
+ * videos with controls, audio player card, doc cards with "open" intent.
  */
 class ViewerActivity : AppCompatActivity() {
 
     private var chatId = 0L
-    private var fromId = 0L
+    private var startId = 0L
+    private var ids: LongArray = longArrayOf()
     private lateinit var pager: ViewPager2
-    private lateinit var counter: TextView
     private lateinit var adapter: ViewerAdapter
-    private val items = mutableListOf<GalleryActivity.MediaItem>()
+    private val items = mutableListOf<Media.Item>()
     private val fullPaths = ConcurrentHashMap<Long, String>()
-    @Volatile private var pageCbRegistered = false
+    private val downloading = ConcurrentHashMap<Int, Int>() // fileId -> pct
+    private val uiHandler = Handler(Looper.getMainLooper())
+    private var pageCbRegistered = false
+
+    private var mediaPlayer: MediaPlayer? = null
+
+    private lateinit var loadingOverlay: View
+    private lateinit var loadingPct: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -38,64 +48,121 @@ class ViewerActivity : AppCompatActivity() {
                 or View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION)
 
         chatId = intent.getLongExtra("chatId", 0L)
-        fromId = intent.getLongExtra("fromId", 0L)
+        startId = intent.getLongExtra("startId", 0L)
+        ids = intent.getLongArrayExtra("ids") ?: longArrayOf()
         pager = findViewById(R.id.pager)
-        counter = findViewById(R.id.counter)
+        loadingOverlay = findViewById(R.id.viewerLoading)
+        loadingPct = findViewById(R.id.loadingPct)
+
         adapter = ViewerAdapter()
         pager.adapter = adapter
+
+        findViewById<ImageButton>(R.id.viewerBack).setOnClickListener { finish() }
+        findViewById<ImageButton>(R.id.viewerDownload).setOnClickListener { downloadCurrent() }
+        findViewById<ImageButton>(R.id.viewerDelete).setOnClickListener { deleteCurrent() }
+
+        Td.fileProgressListener = { f ->
+            val pct = if (f.size > 0) (f.local.downloadedSize * 100 / f.size).toInt() else 0
+            downloading[f.id] = pct
+            uiHandler.post {
+                loadingPct.text = getString(R.string.downloading_pct, pct)
+            }
+        }
 
         Thread { loadItems() }.start()
     }
 
+    override fun onDestroy() {
+        super.onDestroy()
+        Td.fileProgressListener = null
+        mediaPlayer?.release()
+        mediaPlayer = null
+    }
+
     private fun loadItems() {
+        // Re-search the chat to rebuild the list around startId.
+        val tab = try {
+            Media.Category.valueOf(intent.getStringExtra("tab") ?: "")
+        } catch (_: Exception) { null }
+
+        if (ids.isNotEmpty()) {
+            // fetch messages by the ids we already know
+            val list = mutableListOf<Media.Item>()
+            for (mid in ids) {
+                val msg = Td.cast<TdApi.Message>(Td.sendSync(TdApi.GetMessage().apply {
+                    chatId = this@ViewerActivity.chatId
+                    messageId = mid
+                }, 20))
+                if (msg != null) Media.Item.fromMessage(msg)?.let { list.add(it) }
+            }
+            uiHandler {
+                items.clear()
+                items.addAll(list)
+                adapter.notifyDataSetChanged()
+                val start = items.indexOfFirst { it.messageId == startId }.coerceAtLeast(0)
+                pager.setCurrentItem(start, false)
+                updateCounter(start)
+                registerPageCb()
+                downloadFull(items.getOrNull(start))
+            }
+            return
+        }
+
+        // fallback: search around startId
         val req = TdApi.SearchChatMessages()
         req.chatId = chatId
-        req.fromMessageId = fromId
+        req.fromMessageId = startId
         req.limit = 40
-        req.filter = TdApi.SearchMessagesFilterPhotoAndVideo()
+        req.filter = when (tab) {
+            Media.Category.PHOTOS -> TdApi.SearchMessagesFilterPhoto()
+            Media.Category.VIDEOS -> TdApi.SearchMessagesFilterVideo()
+            Media.Category.AUDIO -> TdApi.SearchMessagesFilterAudio()
+            Media.Category.ARCHIVE, Media.Category.DOCS -> TdApi.SearchMessagesFilterDocument()
+            else -> TdApi.SearchMessagesFilterPhotoAndVideo()
+        }
         val res = Td.cast<TdApi.FoundChatMessages>(Td.sendSync(req, 60))
-        runOnUiThread {
+        uiHandler {
             if (res == null) {
                 Toast.makeText(this, R.string.err_td, Toast.LENGTH_SHORT).show()
-                finish(); return@runOnUiThread
+                finish()
+                return@uiHandler
             }
             items.clear()
-            for (m in res.messages) {
-                when (val c = m.content) {
-                    is TdApi.MessagePhoto -> items.add(GalleryActivity.MediaItem(m.id, m.date, c.photo, null))
-                    is TdApi.MessageVideo -> items.add(GalleryActivity.MediaItem(m.id, m.date, null, c.video))
-                }
-            }
+            for (m in res.messages) Media.Item.fromMessage(m)?.let { items.add(it) }
             adapter.notifyDataSetChanged()
-            counter.text = getString(R.string.counter, 1, items.size)
-            if (!pageCbRegistered) {
-                pageCbRegistered = true
-                pager.registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
-                    override fun onPageSelected(position: Int) {
-                        counter.text = getString(R.string.counter, position + 1, items.size)
-                        downloadFull(items.getOrNull(position))
-                    }
-                })
-            }
+            updateCounter(0)
+            registerPageCb()
             downloadFull(items.firstOrNull())
         }
     }
 
-    /** Download the full-quality file for viewing. */
-    private fun downloadFull(item: GalleryActivity.MediaItem?) {
-        item ?: return
-        val file: TdApi.File? = when {
-            item.photo != null -> {
-                var best: TdApi.PhotoSize? = null
-                for (s in item.photo.sizes) {
-                    if (s.type == "x") best = s
-                }
-                best?.photo ?: item.photo.sizes.lastOrNull()?.photo
+    private fun uiHandler(block: () -> Unit) = runOnUiThread { block() }
+
+    private fun registerPageCb() {
+        if (pageCbRegistered) return
+        pageCbRegistered = true
+        pager.registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
+            override fun onPageSelected(position: Int) {
+                updateCounter(position)
+                mediaPlayer?.release(); mediaPlayer = null
+                downloadFull(items.getOrNull(position))
             }
-            item.video != null -> item.video.video
-            else -> null
-        }
-        file ?: return
+        })
+    }
+
+    private fun updateCounter(pos: Int) {
+        findViewById<TextView>(R.id.viewerCounter).text =
+            getString(R.string.counter, pos + 1, items.size)
+        val it = items.getOrNull(pos)
+        findViewById<TextView>(R.id.viewerTitle).text = it?.fileName() ?: ""
+    }
+
+    /** Download the full-quality file for viewing. */
+    private fun downloadFull(item: Media.Item?) {
+        item ?: return
+        val file = item.mainFile() ?: return
+        loadingOverlay.visibility = if (item.isPhoto) View.GONE else View.VISIBLE
+        loadingPct.text = ""
         if (file.local.isDownloadingCompleted) {
             fullPaths[item.messageId] = file.local.path
             runOnUiThread { adapter.notifyDataSetChanged() }
@@ -105,21 +172,105 @@ class ViewerActivity : AppCompatActivity() {
         val dl = TdApi.DownloadFile()
         dl.fileId = file.id
         dl.priority = 16
+        dl.offset = 0
         dl.limit = 0
         dl.synchronous = false
-        Td.send(dl) { obj ->
-            if (obj is TdApi.File && obj.local.isDownloadingCompleted) {
-                fullPaths[item.messageId] = obj.local.path
-                runOnUiThread { adapter.notifyDataSetChanged() }
+        Td.send(dl) { }
+    }
+
+    // ------------------------------------------------------------------
+    // actions
+    // ------------------------------------------------------------------
+
+    private fun currentItem(): Media.Item? =
+        items.getOrNull(pager.currentItem)
+
+    private fun downloadCurrent() {
+        val item = currentItem() ?: return
+        val file = item.mainFile() ?: return
+        if (!file.local.isDownloadingCompleted) {
+            Toast.makeText(this, R.string.wait_download, Toast.LENGTH_SHORT).show()
+            return
+        }
+        // copy into Downloads via MediaStore
+        try {
+            val src = File(file.local.path)
+            val name = item.fileName() ?: "telecloud_file"
+            val values = android.content.ContentValues().apply {
+                put(android.provider.MediaStore.Downloads.DISPLAY_NAME, name)
+                put(android.provider.MediaStore.Downloads.MIME_TYPE,
+                    contentResolver.getType(Uri.fromFile(src)) ?: "application/octet-stream")
             }
+            val uri = contentResolver.insert(
+                android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values
+            ) ?: return
+            contentResolver.openOutputStream(uri)?.use { out ->
+                src.inputStream().use { it.copyTo(out) }
+            }
+            Toast.makeText(this, R.string.saved_to_downloads, Toast.LENGTH_SHORT).show()
+        } catch (e: Exception) {
+            Toast.makeText(this, R.string.err_td, Toast.LENGTH_SHORT).show()
         }
     }
 
+    private fun deleteCurrent() {
+        val item = currentItem() ?: return
+        val confirm = Prefs.confirmDelete(this)
+        val doDelete = {
+            Td.send(TdApi.DeleteMessages().apply {
+                chatId = this@ViewerActivity.chatId
+                messageIds = longArrayOf(item.messageId)
+                revoke = true
+            }) { obj ->
+                runOnUiThread {
+                    if (obj is TdApi.Error) {
+                        Toast.makeText(this, R.string.err_td, Toast.LENGTH_SHORT).show()
+                    } else {
+                        val pos = items.indexOfFirst { it.messageId == item.messageId }
+                        if (pos >= 0) {
+                            items.removeAt(pos)
+                            ids = ids.filter { it != item.messageId }.toLongArray()
+                            adapter.notifyDataSetChanged()
+                            if (items.isEmpty()) finish()
+                            else updateCounter(pager.currentItem.coerceAtMost(items.size - 1))
+                        }
+                    }
+                }
+            }
+        }
+        if (confirm) {
+            AlertDialog.Builder(this)
+                .setTitle(R.string.delete)
+                .setMessage(getString(R.string.delete_file_q, item.fileName() ?: ""))
+                .setPositiveButton(R.string.delete) { _, _ -> doDelete() }
+                .setNegativeButton(R.string.cancel, null)
+                .show()
+        } else doDelete()
+    }
+
+    // ------------------------------------------------------------------
+    // adapter
+    // ------------------------------------------------------------------
+
     inner class ViewerAdapter : RecyclerView.Adapter<ViewerAdapter.VH>() {
+
         inner class VH(v: View) : RecyclerView.ViewHolder(v) {
             val image: ImageView = v.findViewById(R.id.fullImage)
-            val videoNote: TextView = v.findViewById(R.id.videoNote)
             val videoView: VideoView = v.findViewById(R.id.videoView)
+            val videoControls: View = v.findViewById(R.id.videoControls)
+            val videoSeek: SeekBar = v.findViewById(R.id.videoSeek)
+            val btnPlayPause: ImageButton = v.findViewById(R.id.btnPlayPause)
+            val timeText: TextView = v.findViewById(R.id.timeText)
+            val audioCard: View = v.findViewById(R.id.audioCard)
+            val audioTitle: TextView = v.findViewById(R.id.audioTitle)
+            val audioSub: TextView = v.findViewById(R.id.audioSub)
+            val audioSeek: SeekBar = v.findViewById(R.id.audioSeek)
+            val audioPlayPause: ImageButton = v.findViewById(R.id.audioPlayPause)
+            val audioTime: TextView = v.findViewById(R.id.audioTime)
+            val docCard: View = v.findViewById(R.id.docCard)
+            val docTitle: TextView = v.findViewById(R.id.docTitle)
+            val docInfo: TextView = v.findViewById(R.id.docInfo)
+            val docOpenBtn: Button = v.findViewById(R.id.docOpenBtn)
         }
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH =
@@ -127,25 +278,155 @@ class ViewerActivity : AppCompatActivity() {
 
         override fun getItemCount() = items.size
 
+        override fun onViewDetachedFromWindow(holder: VH) {
+            super.onViewDetachedFromWindow(holder)
+            holder.videoView.stopPlayback()
+        }
+
         override fun onBindViewHolder(holder: VH, position: Int) {
             val item = items[position]
             val path = fullPaths[item.messageId]
-            if (path != null && item.photo != null) {
-                holder.videoView.visibility = View.GONE
-                holder.videoNote.visibility = View.GONE
-                holder.image.visibility = View.VISIBLE
-                Glide.with(this@ViewerActivity).load(File(path)).fitCenter().into(holder.image)
-            } else if (path != null && item.video != null) {
-                holder.image.visibility = View.GONE
-                holder.videoNote.visibility = View.GONE
-                holder.videoView.visibility = View.VISIBLE
-                holder.videoView.setVideoPath(path)
-                holder.videoView.start()
-            } else {
-                holder.image.visibility = View.VISIBLE
-                holder.videoView.visibility = View.GONE
-                holder.image.setImageResource(R.color.thumb_placeholder)
-                holder.videoNote.visibility = if (item.isVideo) View.VISIBLE else View.GONE
+
+            holder.videoView.visibility = View.GONE
+            holder.videoControls.visibility = View.GONE
+            holder.audioCard.visibility = View.GONE
+            holder.docCard.visibility = View.GONE
+            holder.image.visibility = View.GONE
+
+            when {
+                item.isPhoto -> {
+                    if (path != null) {
+                        holder.image.visibility = View.VISIBLE
+                        Glide.with(this@ViewerActivity).load(File(path)).fitCenter()
+                            .into(holder.image)
+                    } else {
+                        holder.image.visibility = View.VISIBLE
+                        holder.image.setImageResource(R.color.thumb_placeholder)
+                        downloadFull(item)
+                    }
+                }
+                item.isVideo && path != null -> {
+                    holder.videoView.visibility = View.VISIBLE
+                    holder.videoControls.visibility = View.VISIBLE
+                    holder.videoView.setVideoPath(path)
+                    holder.videoView.setOnPreparedListener { mp ->
+                        mp.isLooping = false
+                        mp.setAudioStreamType(AudioManager.STREAM_MUSIC)
+                        holder.videoView.start()
+                        updateVideoUi(holder, item)
+                    }
+                    holder.videoView.setOnCompletionListener {
+                        holder.btnPlayPause.setImageResource(R.drawable.ic_play)
+                    }
+                    holder.btnPlayPause.setOnClickListener {
+                        if (holder.videoView.isPlaying) {
+                            holder.videoView.pause()
+                            holder.btnPlayPause.setImageResource(R.drawable.ic_play)
+                        } else {
+                            holder.videoView.start()
+                            holder.btnPlayPause.setImageResource(R.drawable.ic_pause)
+                        }
+                    }
+                    holder.videoSeek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                        override fun onProgressChanged(sb: SeekBar?, p: Int, fromUser: Boolean) {
+                            if (fromUser && holder.videoView.duration > 0) {
+                                holder.videoView.seekTo(p * holder.videoView.duration / 100)
+                            }
+                        }
+                        override fun onStartTrackingTouch(sb: SeekBar?) {}
+                        override fun onStopTrackingTouch(sb: SeekBar?) {}
+                    })
+                }
+                item.isAudio && path != null -> {
+                    holder.audioCard.visibility = View.VISIBLE
+                    holder.audioTitle.text = item.audio?.title ?: item.fileName()
+                    holder.audioSub.text = Media.formatDuration(
+                        item.audio?.duration ?: item.voice?.duration ?: 0
+                    ) + " • " + Media.formatBytes(item.sizeBytes())
+                    setupAudio(holder, item, path)
+                }
+                item.isDocument && path != null -> {
+                    holder.docCard.visibility = View.VISIBLE
+                    holder.docTitle.text = item.fileName()
+                    holder.docInfo.text = Media.formatBytes(item.sizeBytes())
+                    holder.docOpenBtn.setOnClickListener { openDoc(item, path) }
+                }
+                else -> {
+                    // still downloading
+                    holder.image.visibility = View.VISIBLE
+                    holder.image.setImageResource(R.color.thumb_placeholder)
+                    downloadFull(item)
+                }
+            }
+        }
+
+        private fun updateVideoUi(holder: VH, item: Media.Item) {
+            uiHandler.postDelayed(object : Runnable {
+                override fun run() {
+                    if (holder.videoView.visibility != View.VISIBLE) return
+                    val dur = holder.videoView.duration
+                    val pos = holder.videoView.currentPosition
+                    if (dur > 0) holder.videoSeek.progress = pos * 100 / dur
+                    holder.timeText.text = Media.formatDuration(pos / 1000) + " / " + Media.formatDuration(dur / 1000)
+                    uiHandler.postDelayed(this, 500)
+                }
+            }, 500)
+        }
+
+        private fun setupAudio(holder: VH, item: Media.Item, path: String) {
+            try {
+                mediaPlayer?.release()
+                mediaPlayer = MediaPlayer().apply {
+                    setDataSource(path)
+                    setOnPreparedListener {
+                        start()
+                        holder.audioPlayPause.setImageResource(R.drawable.ic_pause)
+                    }
+                    prepareAsync()
+                }
+                holder.audioPlayPause.setOnClickListener {
+                    val mp = mediaPlayer ?: return@setOnClickListener
+                    if (mp.isPlaying) {
+                        mp.pause(); holder.audioPlayPause.setImageResource(R.drawable.ic_play)
+                    } else {
+                        mp.start(); holder.audioPlayPause.setImageResource(R.drawable.ic_pause)
+                    }
+                }
+                uiHandler.postDelayed(object : Runnable {
+                    override fun run() {
+                        val mp = mediaPlayer ?: return
+                        if (mp.isPlaying && mp.duration > 0) {
+                            holder.audioSeek.progress = mp.currentPosition * 100 / mp.duration
+                            holder.audioTime.text = Media.formatDuration(mp.currentPosition / 1000)
+                        }
+                        uiHandler.postDelayed(this, 500)
+                    }
+                }, 500)
+                holder.audioSeek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                    override fun onProgressChanged(sb: SeekBar?, p: Int, fromUser: Boolean) {
+                        if (fromUser) mediaPlayer?.seekTo((mediaPlayer?.duration ?: 0) * p / 100)
+                    }
+                    override fun onStartTrackingTouch(sb: SeekBar?) {}
+                    override fun onStopTrackingTouch(sb: SeekBar?) {}
+                })
+            } catch (_: Exception) {
+                holder.audioSub.text = getString(R.string.err_td)
+            }
+        }
+
+        private fun openDoc(item: Media.Item, path: String) {
+            try {
+                val f = File(path)
+                val uri = FileProvider.getUriForFile(
+                    this@ViewerActivity, "$packageName.fileprovider", f
+                )
+                val intent = Intent(Intent.ACTION_VIEW).apply {
+                    setDataAndType(uri, contentResolver.getType(uri) ?: "*/*")
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                startActivity(Intent.createChooser(intent, item.fileName() ?: ""))
+            } catch (e: Exception) {
+                Toast.makeText(this@ViewerActivity, R.string.no_app_open, Toast.LENGTH_SHORT).show()
             }
         }
     }

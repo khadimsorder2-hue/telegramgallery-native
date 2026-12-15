@@ -1,50 +1,191 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="match_parent" android:layout_height="match_parent"
-    android:fillViewport="true">
-    <LinearLayout
-        android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:padding="24dp"
-        android:gravity="center_horizontal">
-        <TextView
-            android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:text="@string/app_name"
-            android:textSize="32sp" android:textStyle="bold"
-            android:layout_marginTop="60dp" android:layout_marginBottom="8dp"
-            android:textColor="?attr/colorPrimary"/>
-        <TextView
-            android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:text="@string/login_subtitle"
-            android:textSize="14sp" android:layout_marginBottom="40dp"/>
-        <LinearLayout android:id="@+id/phoneLayout"
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:orientation="vertical" android:visibility="visible">
-            <EditText android:id="@+id/phoneInput"
-                android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:hint="@string/phone_hint" android:inputType="phone"/>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res/auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <!-- Animated gradient background -->
+    <View android:id="@+id/gradView"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:fillViewport="true">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="28dp"
+            android:gravity="center_horizontal">
+
+            <!-- Logo + title -->
+            <FrameLayout
+                android:layout_width="86dp"
+                android:layout_height="86dp"
+                android:layout_marginTop="48dp">
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@drawable/bg_fab_ring" />
+                <ImageView
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:layout_gravity="center"
+                    android:src="@drawable/ic_upload"
+                    app:tint="@color/white" />
+            </FrameLayout>
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/app_name"
+                android:textSize="34sp"
+                android:textStyle="bold"
+                android:textColor="@color/white"
+                android:letterSpacing="-0.02"
+                android:layout_marginTop="18dp" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/login_subtitle"
+                android:textSize="14sp"
+                android:textColor="#CCFFFFFF"
+                android:gravity="center"
+                android:layout_marginTop="8dp"
+                android:layout_marginBottom="36dp" />
+
+            <!-- Glass card -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:background="@drawable/bg_glass_card"
+                android:padding="22dp">
+
+                <!-- step indicator -->
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical"
+                    android:layout_marginBottom="16dp">
+                    <View android:id="@+id/dot1" style="@style/LoginDot.Active" />
+                    <View android:layout_width="26dp" android:layout_height="2dp"
+                        android:background="#40FFFFFF" />
+                    <View android:id="@+id/dot2" style="@style/LoginDot" />
+                    <View android:layout_width="26dp" android:layout_height="2dp"
+                        android:background="#40FFFFFF" />
+                    <View android:id="@+id/dot3" style="@style/LoginDot" />
+                </LinearLayout>
+
+                <TextView android:id="@+id/stepTitle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/login_step_phone"
+                    android:textSize="20sp"
+                    android:textStyle="bold"
+                    android:textColor="@color/white" />
+
+                <TextView android:id="@+id/stepDesc"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/login_step_phone_desc"
+                    android:textSize="13sp"
+                    android:textColor="#B3FFFFFF"
+                    android:layout_marginTop="4dp"
+                    android:layout_marginBottom="18dp" />
+
+                <LinearLayout android:id="@+id/phoneLayout"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:visibility="visible">
+                    <EditText android:id="@+id/phoneInput"
+                        android:layout_width="match_parent"
+                        android:layout_height="54dp"
+                        android:background="@drawable/bg_input"
+                        android:paddingLeft="16dp" android:paddingRight="16dp"
+                        android:hint="@string/phone_hint"
+                        android:inputType="phone"
+                        android:textColor="@color/white"
+                        android:textColorHint="#66FFFFFF"
+                        android:textSize="15sp" />
+                </LinearLayout>
+
+                <LinearLayout android:id="@+id/codeLayout"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+                    <EditText android:id="@+id/codeInput"
+                        android:layout_width="match_parent"
+                        android:layout_height="54dp"
+                        android:background="@drawable/bg_input"
+                        android:paddingLeft="16dp" android:paddingRight="16dp"
+                        android:hint="@string/code_hint"
+                        android:inputType="number"
+                        android:textColor="@color/white"
+                        android:textColorHint="#66FFFFFF"
+                        android:textSize="15sp" />
+                </LinearLayout>
+
+                <LinearLayout android:id="@+id/passwordLayout"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+                    <EditText android:id="@+id/passwordInput"
+                        android:layout_width="match_parent"
+                        android:layout_height="54dp"
+                        android:background="@drawable/bg_input"
+                        android:paddingLeft="16dp" android:paddingRight="16dp"
+                        android:hint="@string/password_hint"
+                        android:inputType="textPassword"
+                        android:textColor="@color/white"
+                        android:textColorHint="#66FFFFFF"
+                        android:textSize="15sp" />
+                </LinearLayout>
+
+                <ProgressBar android:id="@+id/loginProgress"
+                    android:layout_width="28dp"
+                    android:layout_height="28dp"
+                    android:layout_gravity="center"
+                    android:layout_marginTop="14dp"
+                    android:indeterminateTint="@color/white"
+                    android:visibility="gone" />
+
+                <TextView android:id="@+id/statusText"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:gravity="center"
+                    android:textSize="13sp"
+                    android:textColor="#E6FFFFFF" />
+
+                <Button android:id="@+id/nextBtn"
+                    android:layout_width="match_parent"
+                    android:layout_height="54dp"
+                    android:layout_marginTop="20dp"
+                    android:background="@drawable/bg_btn_white"
+                    android:text="@string/next"
+                    android:textColor="@color/primary_dark"
+                    android:textStyle="bold"
+                    android:textSize="16sp"
+                    android:stateListAnimator="@null" />
+            </LinearLayout>
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/login_footer"
+                android:textSize="11sp"
+                android:textColor="#80FFFFFF"
+                android:gravity="center"
+                android:layout_marginTop="26dp" />
         </LinearLayout>
-        <LinearLayout android:id="@+id/codeLayout"
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:orientation="vertical" android:visibility="gone">
-            <EditText android:id="@+id/codeInput"
-                android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:hint="@string/code_hint" android:inputType="number"/>
-        </LinearLayout>
-        <LinearLayout android:id="@+id/passwordLayout"
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:orientation="vertical" android:visibility="gone">
-            <EditText android:id="@+id/passwordInput"
-                android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:hint="@string/password_hint" android:inputType="textPassword"/>
-        </LinearLayout>
-        <Button android:id="@+id/nextBtn"
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="24dp"
-            android:text="@string/next"/>
-        <TextView android:id="@+id/statusText"
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="16dp" android:gravity="center"
-            android:textSize="13sp"/>
-    </LinearLayout>
-</ScrollView>
+    </ScrollView>
+</FrameLayout>

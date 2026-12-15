@@ -52,18 +52,18 @@ jobs:
               --ks-key-alias telegramgallery \
               --ks-pass pass:telegramgallery \
               --key-pass pass:telegramgallery \
-              --out TeleCloud-2.0-$v-release.apk app-$v-aligned.apk
+              --out TeleCloud-3.0-$v-release.apk app-$v-aligned.apk
           done
           ls -la TeleCloud-*.apk
 
       - name: Upload arm64 artifact
         uses: actions/upload-artifact@v4
         with:
-          name: TeleCloud-2.0-arm64-v8a
-          path: app/build/outputs/apk/release/TeleCloud-2.0-arm64-v8a-release.apk
+          name: TeleCloud-3.0-arm64-v8a
+          path: app/build/outputs/apk/release/TeleCloud-3.0-arm64-v8a-release.apk
 
       - name: Upload armv7 artifact
         uses: actions/upload-artifact@v4
         with:
-          name: TeleCloud-2.0-armeabi-v7a
-          path: app/build/outputs/apk/release/TeleCloud-2.0-armeabi-v7a-release.apk
+          name: TeleCloud-3.0-armeabi-v7a
+          path: app/build/outputs/apk/release/TeleCloud-3.0-armeabi-v7a-release.apk

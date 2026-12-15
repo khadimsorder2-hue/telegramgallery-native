@@ -1,33 +1,183 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">TeleCloud</string>
-    <string name="login_title">Sign in to Telegram</string>
-    <string name="login_subtitle">Your files are stored only in your own Telegram account.\nNo other server is involved.</string>
+
+    <!-- Login -->
+    <string name="login_subtitle">Unlimited private cloud storage\npowered by your Telegram account</string>
     <string name="phone_hint">Phone number (+8801XXXXXXXXX)</string>
     <string name="code_hint">Login code</string>
     <string name="password_hint">Cloud password (if enabled)</string>
-    <string name="next">Next</string>
+    <string name="next">Continue</string>
     <string name="enter_code">Code sent. Enter it above.</string>
+    <string name="code_via_telegram">Code sent to your Telegram app.</string>
     <string name="enter_password">Cloud password (hint: %1$s)</string>
     <string name="please_wait">Please wait…</string>
     <string name="logging_out">Logging out…</string>
+    <string name="login_step_phone">Sign in</string>
+    <string name="login_step_phone_desc">Enter your Telegram phone number to continue</string>
+    <string name="login_step_code">Verification</string>
+    <string name="login_step_code_desc">Enter the code we sent you</string>
+    <string name="login_step_qr">Link device</string>
+    <string name="login_step_qr_desc">Confirm this login in your Telegram app</string>
+    <string name="login_step_password">Cloud password</string>
+    <string name="login_footer">Files are stored only in your own Telegram account.\nNo other server is involved.</string>
+
+    <!-- Home -->
+    <string name="hello_name">Hi, %1$s</string>
+    <string name="status_ready">Everything synced with Telegram</string>
     <string name="saved_messages">Saved Messages</string>
     <string name="items_count">%1$d items</string>
-    <string name="upload">Upload</string>
-    <string name="settings">Settings</string>
-    <string name="new_folder">New folder</string>
-    <string name="folder_name_hint">Folder name</string>
-    <string name="folder_note">Folders are albums inside Saved Messages — coming in the next update. For now, uploads go to Saved Messages.</string>
-    <string name="settings_logout">Log out</string>
-    <string name="logout_confirm">Log out of Telegram? Local cache is removed too.</string>
+    <string name="cloud_storage">Cloud storage</string>
+    <string name="unlimited_hint">Unlimited storage • Telegram cloud</string>
+    <string name="cache_used">Cloud cache: %1$s on device</string>
+    <string name="sync_on">SYNC ON</string>
+    <string name="sync_off">SYNC OFF</string>
+    <string name="loading">Loading…</string>
+    <string name="open">Open</string>
+    <string name="back">Back</string>
     <string name="ok">OK</string>
     <string name="cancel">Cancel</string>
-    <string name="pick_media">Pick photos or videos</string>
+    <string name="delete">Delete</string>
+    <string name="download">Download</string>
+    <string name="play">Play</string>
+
+    <!-- Categories -->
+    <string name="cat_media">Media</string>
+    <string name="cat_photos">Photos</string>
+    <string name="cat_videos">Videos</string>
+    <string name="cat_audio">Audio</string>
+    <string name="cat_archive">Archives</string>
+    <string name="cat_docs">Docs &amp; others</string>
+    <string name="tab_all">All files</string>
+    <string name="albums">Albums</string>
+
+    <!-- FAB speed dial -->
+    <string name="upload">Upload</string>
+    <string name="action_upload_files">Upload files</string>
+    <string name="action_sync_folder">Sync a folder</string>
+    <string name="action_new_folder">New cloud folder</string>
+
+    <!-- Folders -->
+    <string name="new_cloud_folder">New cloud folder</string>
+    <string name="folder_name_hint">Folder name</string>
+    <string name="creating_folder">Creating folder…</string>
+    <string name="folder_created">Folder created in your Telegram account</string>
+    <string name="delete_folder_q">Delete cloud folder “%1$s”?\nMessages stay in your Telegram account.</string>
+    <string name="empty_folder">Nothing here yet.\nTap + to upload files.</string>
+    <string name="selected_count">%1$d selected</string>
+
+    <!-- Upload -->
+    <string name="upload_to">Upload</string>
+    <string name="choose_destination">Upload to</string>
+    <string name="files_selected">%1$d files selected</string>
+    <string name="start_upload">Start upload</string>
+    <string name="uploading">Uploading to Telegram…</string>
+    <string name="upload_progress">%1$d / %2$d • %3$s</string>
+    <string name="all_uploaded">All files uploaded ✓</string>
+    <string name="done_uploading">Done</string>
+
+    <!-- Viewer -->
+    <string name="counter">%1$d / %2$d</string>
     <string name="photo">Photo</string>
     <string name="video">VIDEO</string>
-    <string name="folder">Folder</string>
-    <string name="counter">%1$d / %2$d</string>
     <string name="downloading">Downloading…</string>
-    <string name="uploading">Uploading to Telegram</string>
+    <string name="downloading_pct">Downloading… %1$d%%</string>
+    <string name="open_file">Open file</string>
+    <string name="no_app_open">No app can open this file</string>
+    <string name="saved_to_downloads">Saved to Downloads</string>
+    <string name="wait_download">Wait for the download to finish</string>
+    <string name="delete_file_q">Delete “%1$s” from Telegram?</string>
+
+    <!-- Sync -->
+    <string name="sync">Sync</string>
+    <string name="sync_toggle">Folder sync</string>
+    <string name="sync_toggle_desc">Keep device folders backed up to Telegram automatically</string>
+    <string name="sync_destination">Upload synced files to</string>
+    <string name="sync_folder_added">Folder added to sync</string>
+    <string name="sync_stopped">Sync stopped</string>
+    <string name="add_sync_folder">+ Add device folder</string>
+    <string name="no_sync_folders">No device folders synced yet</string>
+    <string name="sync_to_fmt">→ %1$s • %2$d files</string>
+    <string name="remove_sync_folder">Remove synced folder</string>
+    <string name="sync_done_title">TeleCloud sync</string>
+    <string name="sync_done_text">%1$d new files uploaded to Telegram</string>
+
+    <!-- Settings -->
+    <string name="settings">Settings</string>
+    <string name="sec_appearance">APPEARANCE</string>
+    <string name="sec_gallery">GALLERY</string>
+    <string name="sec_uploads">UPLOADS</string>
+    <string name="sec_battery">DATA &amp; BATTERY</string>
+    <string name="sec_notifications">NOTIFICATIONS</string>
+    <string name="sec_storage">STORAGE</string>
+    <string name="sec_account">ACCOUNT</string>
+    <string name="sec_about">ABOUT</string>
+    <string name="theme_mode">Theme</string>
+    <string name="theme_system">System default</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="theme_amoled">AMOLED black</string>
+    <string name="grid_columns">Grid columns</string>
+    <string name="animations">Animations</string>
+    <string name="animations_desc">Smooth transitions and effects</string>
+    <string name="haptics">Haptic feedback</string>
+    <string name="haptics_desc">Vibrate on touches</string>
+    <string name="app_lock">App lock</string>
+    <string name="app_lock_desc">Ask for fingerprint before opening</string>
+    <string name="incognito">Block screenshots</string>
+    <string name="incognito_desc">Hide content in the app switcher</string>
+    <string name="hq_thumbs">High-quality thumbnails</string>
+    <string name="hq_thumbs_desc">Sharper grid, slightly more data</string>
+    <string name="auto_download">Auto-download on view</string>
+    <string name="auto_download_desc">Fetch full quality when opening</string>
+    <string name="show_dates">Show dates</string>
+    <string name="show_dates_desc">Date labels inside the grid</string>
+    <string name="confirm_delete">Confirm before delete</string>
+    <string name="confirm_delete_desc">Ask every time a file is deleted</string>
+    <string name="keep_screen_on">Keep screen on</string>
+    <string name="keep_screen_on_desc">While viewing media</string>
+    <string name="sort_order">Sort order</string>
+    <string name="sort_newest">Newest first</string>
+    <string name="sort_oldest">Oldest first</string>
+    <string name="album_group">Group photos into albums</string>
+    <string name="album_group_desc">Send photos as grouped albums</string>
+    <string name="compress_images">Compress images on upload</string>
+    <string name="compress_images_desc">Faster upload, slightly lower quality</string>
+    <string name="video_quality">Video upload quality</string>
+    <string name="quality_original">Original</string>
+    <string name="quality_compressed">Compressed</string>
+    <string name="battery_saver">Battery saver</string>
+    <string name="battery_saver_desc">Reduce background activity</string>
+    <string name="low_ram">Low RAM mode</string>
+    <string name="low_ram_desc">Aggressive memory saving for older phones</string>
+    <string name="sync_interval">Sync interval</string>
+    <string name="notif_enabled">Notifications</string>
+    <string name="notif_enabled_desc">Upload and sync alerts</string>
+    <string name="notif_sound">Notification sound</string>
+    <string name="notif_sound_desc">Play sound with notifications</string>
+    <string name="notif_vibrate">Vibrate</string>
+    <string name="notif_vibrate_desc">Vibrate with notifications</string>
+    <string name="show_stats">Show storage stats</string>
+    <string name="show_stats_desc">Display cache info on the home screen</string>
+    <string name="cache_stats">Local cache</string>
+    <string name="cache_files_fmt">%1$s • %2$d files</string>
+    <string name="clear_cache">Clear local cache</string>
+    <string name="clear_cache_desc">Free space on this device; cloud files stay safe</string>
+    <string name="clear_cache_confirm">Delete downloaded copies from this device? Your files in Telegram are not affected.</string>
+    <string name="cache_cleared">Cache cleared</string>
+    <string name="upload_stats">Uploaded via TeleCloud</string>
+    <string name="stat_fmt">%1$d files • %2$s</string>
+    <string name="logout">Log out</string>
+    <string name="logout_confirm">Log out of Telegram? Local cache is removed too.</string>
+    <string name="version">Version</string>
+    <string name="about_privacy">Privacy</string>
+    <string name="about_privacy_text">TeleCloud connects directly to Telegram servers only. Files are stored inside your own Telegram account (Saved Messages and your own private channels). No third-party server ever receives your data.</string>
+    <string name="restart_apply">Restart the app to apply</string>
+
+    <!-- misc -->
+    <string name="settings_logout">Log out</string>
+    <string name="folder">Folder</string>
+    <string name="folder_note">Cloud folders are your own private channels on Telegram.</string>
+    <string name="pick_media">Pick files</string>
     <string name="err_td">Telegram connection problem. Check your internet and try again.</string>
 </resources>

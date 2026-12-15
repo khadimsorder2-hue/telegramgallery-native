@@ -1,8 +1,11 @@
 package com.md.clouddrive
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.os.Handler
 import android.os.Looper
+import android.util.Base64
 import android.util.Log
 import org.drinkless.tdlib.Client
 import org.drinkless.tdlib.TdApi
@@ -20,7 +23,7 @@ object Td {
 
     const val API_ID = 36563185
     const val API_HASH = "91e8ee822735ddb3cd39486fabf42c9e"
-    const val APP_VERSION = "2.0"
+    const val APP_VERSION = "3.0"
     const val DEVICE_MODEL = "Android"
 
     @Volatile var client: Client? = null
@@ -30,6 +33,9 @@ object Td {
 
     private val updateHandlers = mutableListOf<(TdApi.Object) -> Unit>()
     private val queryIdCounter = AtomicLong(1)
+
+    /** Optional single listener that receives file download progress. */
+    @Volatile var fileProgressListener: ((TdApi.File) -> Unit)? = null
 
     class TdFuture {
         @Volatile var result: TdApi.Object? = null
@@ -42,6 +48,8 @@ object Td {
     }
 
     @Volatile private var params: TdApi.SetTdlibParameters? = null
+    @Volatile var hasSession = false
+        private set
 
     fun init(context: Context) {
         if (client != null) return
@@ -68,12 +76,24 @@ object Td {
         }
     }
 
+    fun destroy() {
+        synchronized(this) {
+            client?.send(TdApi.Close(), null)
+            client = null
+            hasSession = false
+        }
+    }
+
     private fun dispatchUpdate(obj: TdApi.Object) {
         if (obj is TdApi.UpdateAuthorizationState) {
             val st = obj.authorizationState
             if (st is TdApi.AuthorizationStateWaitTdlibParameters) {
                 client?.send(params ?: return, null)
             }
+            if (st is TdApi.AuthorizationStateReady) hasSession = true
+        }
+        if (obj is TdApi.UpdateFile) {
+            fileProgressListener?.invoke(obj.file)
         }
         val hs: List<(TdApi.Object) -> Unit>
         synchronized(updateHandlers) { hs = updateHandlers.toList() }
@@ -116,5 +136,39 @@ object Td {
         }
         @Suppress("UNCHECKED_CAST")
         return obj as? T
+    }
+
+    // ---------------------------------------------------------------------
+    // Shared TDLib helpers
+    // ---------------------------------------------------------------------
+
+    /** Own user id (0 until authorized). */
+    @Volatile var myUserId: Long = 0L
+
+    fun isMyChat(chatId: Long): Boolean = chatId == myUserId
+
+    /** Saved Messages chat id == own user id. */
+    fun savedChatId(): Long = myUserId
+
+    /**
+     * Decode TDLib minithumbnail (JPEG, base64) to a Bitmap.
+     * Very cheap — ideal for low-RAM folder/album previews.
+     */
+    val miniCache = ConcurrentHashMap<String, Bitmap>(32)
+    fun minithumbnail(b64: String?, maxDim: Int = 160): Bitmap? {
+        if (b64 == null || b64.isEmpty()) return null
+        miniCache[b64]?.let { return it }
+        return try {
+            val bytes = Base64.decode(b64, Base64.DEFAULT)
+            val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+            if (bmp != null && (bmp.width > maxDim)) {
+                val sc = maxDim.toFloat() / bmp.width
+                val scaled = Bitmap.createScaledBitmap(bmp, maxDim, (bmp.height * sc).toInt(), true)
+                bmp.recycle()
+                if (miniCache.size > 64) miniCache.clear()
+                miniCache[b64] = scaled
+                scaled
+            } else bmp
+        } catch (e: Exception) { null }
     }
 }

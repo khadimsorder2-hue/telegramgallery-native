@@ -1,6 +1,54 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- Brand -->
     <color name="primary">#2AABEE</color>
+    <color name="primary_dark">#1D8FD0</color>
+    <color name="primary_light">#E3F4FD</color>
+    <color name="accent">#00D4A8</color>
+    <color name="accent_dark">#00B893</color>
     <color name="white">#FFFFFF</color>
-    <color name="thumb_placeholder">#1E1E1E</color>
+    <color name="black">#000000</color>
+
+    <!-- Premium gradients -->
+    <color name="grad_start">#2AABEE</color>
+    <color name="grad_mid">#6C5CE7</color>
+    <color name="grad_end">#00D4A8</color>
+
+    <!-- Light surfaces -->
+    <color name="bg_light">#F6F8FB</color>
+    <color name="surface_light">#FFFFFF</color>
+    <color name="text_primary_light">#0F1620</color>
+    <color name="text_secondary_light">#5A6B7E</color>
+    <color name="divider_light">#E8ECF2</color>
+
+    <!-- Dark surfaces -->
+    <color name="bg_dark">#0E1621</color>
+    <color name="surface_dark">#17212B</color>
+    <color name="surface_dark_2">#1E2A36</color>
+    <color name="text_primary_dark">#F2F6FA</color>
+    <color name="text_secondary_dark">#8FA3B5</color>
+    <color name="divider_dark">#243242</color>
+
+    <!-- AMOLED -->
+    <color name="bg_amoled">#000000</color>
+    <color name="surface_amoled">#0A0A0A</color>
+
+    <!-- Category colors -->
+    <color name="cat_media">#FF7043</color>
+    <color name="cat_video">#7C4DFF</color>
+    <color name="cat_audio">#FFB300</color>
+    <color name="cat_zip">#5C6BC0</color>
+    <color name="cat_doc">#26A69A</color>
+    <color name="cat_album">#EC407A</color>
+    <color name="cat_all">#2AABEE</color>
+
+    <color name="thumb_placeholder">#1C2630</color>
+    <color name="shimmer_base">#1A2530</color>
+    <color name="shimmer_highlight">#2C3E50</color>
+    <color name="success">#22C55E</color>
+    <color name="error">#EF4444</color>
+    <color name="warn">#F59E0B</color>
+    <color name="fab_ripple">#33FFFFFF</color>
+    <color name="semi_black">#B3000000</color>
+    <color name="blue_translucent">#332AABEE</color>
 </resources>
