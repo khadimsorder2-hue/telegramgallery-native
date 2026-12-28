@@ -16,7 +16,7 @@
             android:layout_height="40dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:src="@drawable/ic_back"
-            android:tint="@color/white"
+            android:tint="@color/appIconTint"
             android:contentDescription="@string/back" />
         <TextView
             android:layout_width="0dp"
@@ -25,7 +25,7 @@
             android:text="@string/settings"
             android:textSize="20sp"
             android:textStyle="bold"
-            android:textColor="@color/white"
+            android:textColor="@color/appTextPrimary"
             android:layout_marginLeft="8dp" />
     </LinearLayout>
     <ScrollView
@@ -55,7 +55,7 @@
                         android:layout_width="22dp"
                         android:layout_height="22dp"
                         android:src="@drawable/ic_sync"
-                        android:tint="#99FFFFFF"
+                        android:tint="@color/appIconTintSoft"
                         android:contentDescription="@string/sync" />
                     <LinearLayout
                         android:layout_width="0dp"
@@ -69,13 +69,13 @@
                             android:text="@string/sync_toggle"
                             android:textSize="15sp"
                             android:textStyle="bold"
-                            android:textColor="@color/white" />
+                            android:textColor="@color/appTextPrimary" />
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="@string/sync_toggle_desc"
                             android:textSize="12sp"
-                            android:textColor="#80FFFFFF" />
+                            android:textColor="@color/appTextFaint" />
                     </LinearLayout>
                     <androidx.appcompat.widget.SwitchCompat
                         android:id="@+id/swSync"
@@ -96,7 +96,7 @@
                     android:layout_marginTop="8dp"
                     android:background="@drawable/bg_chip_active"
                     android:text="@string/add_sync_folder"
-                    android:textColor="#0E1621"
+                    android:textColor="@color/appChipTextOnActive"
                     android:textStyle="bold"
                     android:stateListAnimator="@null" />
             </LinearLayout>

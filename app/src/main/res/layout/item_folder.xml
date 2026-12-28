@@ -37,14 +37,14 @@
                 android:layout_height="wrap_content"
                 android:textSize="17sp"
                 android:textStyle="bold"
-                android:textColor="@color/white"
+                android:textColor="@color/appTextPrimary"
                 android:maxLines="1" android:ellipsize="end" />
             <TextView
                 android:id="@+id/heroCount"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:textSize="12sp"
-                android:textColor="#99FFFFFF"
+                android:textColor="@color/appTextSecondary"
                 android:layout_marginTop="2dp" />
         </LinearLayout>
         <ImageView
@@ -52,7 +52,7 @@
             android:layout_width="22dp"
             android:layout_height="22dp"
             android:src="@drawable/ic_chevron"
-            android:tint="#80FFFFFF"
+            android:tint="@color/appTextFaint"
             android:contentDescription="@string/open" />
     </LinearLayout>
     <!-- Category card -->
@@ -81,14 +81,14 @@
             android:layout_marginTop="14dp"
             android:textSize="15sp"
             android:textStyle="bold"
-            android:textColor="@color/white"
+            android:textColor="@color/appTextPrimary"
             android:maxLines="1" android:ellipsize="end" />
         <TextView
             android:id="@+id/catCount"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:textSize="12sp"
-            android:textColor="#99FFFFFF"
+            android:textColor="@color/appTextSecondary"
             android:layout_marginTop="2dp" />
     </LinearLayout>
     <!-- Shimmer placeholder while loading -->

@@ -21,7 +21,7 @@ object Td {
 
     const val API_ID = 36563185
     const val API_HASH = "91e8ee822735ddb3cd39486fabf42c9e"
-    const val APP_VERSION = "3.0"
+    const val APP_VERSION = "34.3"
     const val DEVICE_MODEL = "Android"
 
     @Volatile var client: Client? = null
@@ -31,8 +31,11 @@ object Td {
 
     private val updateHandlers = mutableListOf<(TdApi.Object) -> Unit>()
 
-    /** Optional single listener that receives file download progress. */
-    @Volatile var fileProgressListener: ((TdApi.File) -> Unit)? = null
+    /** Multi-registry of file download progress listeners (activities add/remove). */
+    private val fileListeners = java.util.concurrent.CopyOnWriteArrayList<(TdApi.File) -> Unit>()
+
+    fun addFileListener(l: (TdApi.File) -> Unit) { fileListeners.add(l) }
+    fun removeFileListener(l: (TdApi.File) -> Unit) { fileListeners.remove(l) }
 
     class TdFuture {
         @Volatile var result: TdApi.Object? = null
@@ -90,7 +93,7 @@ object Td {
             if (st is TdApi.AuthorizationStateReady) hasSession = true
         }
         if (obj is TdApi.UpdateFile) {
-            fileProgressListener?.invoke(obj.file)
+            for (l in fileListeners) l(obj.file)
         }
         val hs: List<(TdApi.Object) -> Unit>
         synchronized(updateHandlers) { hs = updateHandlers.toList() }

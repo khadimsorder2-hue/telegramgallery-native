@@ -5,6 +5,7 @@
     android:layout_height="match_parent"
     android:background="@drawable/bg_home_gradient">
     <LinearLayout
+        android:id="@+id/homeContent"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:orientation="vertical">
@@ -14,7 +15,7 @@
             android:layout_height="wrap_content"
             android:orientation="horizontal"
             android:gravity="center_vertical"
-            android:paddingLeft="20dp" android:paddingRight="12dp"
+            android:paddingLeft="20dp" android:paddingRight="20dp"
             android:paddingTop="14dp" android:paddingBottom="10dp">
             <LinearLayout
                 android:layout_width="0dp"
@@ -47,25 +48,29 @@
                         android:text="@string/app_name"
                         android:textSize="19sp"
                         android:textStyle="bold"
-                        android:textColor="@color/white" />
+                        android:textColor="@color/appTextPrimary" />
                     <TextView
                         android:id="@+id/statusLine"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="@string/status_ready"
                         android:textSize="12sp"
-                        android:textColor="#99FFFFFF"
+                        android:textColor="@color/appTextSecondary"
                         android:layout_marginTop="1dp" />
                 </LinearLayout>
             </LinearLayout>
-            <ImageButton
+            <!-- settings entry: icon removed (user request), clean text button -->
+            <TextView
                 android:id="@+id/settingsBtn"
-                android:layout_width="42dp"
-                android:layout_height="42dp"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
                 android:background="?attr/selectableItemBackgroundBorderless"
-                android:src="@drawable/ic_settings"
-                android:tint="#CCFFFFFF"
-                android:contentDescription="@string/settings" />
+                android:text="@string/settings"
+                android:textSize="14sp"
+                android:textStyle="bold"
+                android:textColor="@color/appTextSecondary"
+                android:paddingLeft="10dp" android:paddingRight="2dp"
+                android:paddingTop="10dp" android:paddingBottom="10dp" />
         </LinearLayout>
         <!-- Storage strip -->
         <LinearLayout
@@ -82,7 +87,7 @@
                 android:layout_width="20dp"
                 android:layout_height="20dp"
                 android:src="@drawable/ic_sync"
-                android:tint="#99FFFFFF"
+                android:tint="@color/appIconTintSoft"
                 android:contentDescription="@string/cloud_storage" />
             <LinearLayout
                 android:layout_width="0dp"
@@ -97,14 +102,14 @@
                     android:text="@string/loading"
                     android:textSize="13sp"
                     android:textStyle="bold"
-                    android:textColor="@color/white" />
+                    android:textColor="@color/appTextPrimary" />
                 <TextView
                     android:id="@+id/storageSub"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/unlimited_hint"
                     android:textSize="11sp"
-                    android:textColor="#80FFFFFF"
+                    android:textColor="@color/appTextFaint"
                     android:layout_marginTop="1dp" />
             </LinearLayout>
             <TextView
@@ -117,7 +122,7 @@
                 android:text="@string/sync_off"
                 android:textSize="10sp"
                 android:textStyle="bold"
-                android:textColor="#99FFFFFF" />
+                android:textColor="@color/appTextSecondary" />
         </LinearLayout>
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/folderRecycler"
@@ -127,6 +132,13 @@
             android:paddingBottom="96dp"
             android:clipToPadding="false" />
     </LinearLayout>
+    <!-- Frosted-glass scrim: everything except the FAB menu fades behind it -->
+    <View
+        android:id="@+id/speedScrim"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@color/appScrim"
+        android:visibility="gone" />
     <!-- Speed dial -->
     <LinearLayout
         android:id="@+id/speedDial"
@@ -138,6 +150,39 @@
         android:layout_marginRight="20dp"
         android:layout_marginBottom="96dp"
         android:visibility="gone">
+        <!-- 1st: theme mode toggle -->
+        <LinearLayout
+            android:id="@+id/actionTheme"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:layout_marginBottom="14dp">
+            <TextView
+                android:id="@+id/speedThemeLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_speed_label"
+                android:paddingLeft="12dp" android:paddingRight="12dp"
+                android:paddingTop="6dp" android:paddingBottom="6dp"
+                android:layout_marginRight="10dp"
+                android:text="@string/theme_light"
+                android:textSize="13sp"
+                android:textStyle="bold"
+                android:textColor="@color/appTextPrimary" />
+            <FrameLayout
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:background="@drawable/bg_speed_dial_item">
+                <ImageView
+                    android:id="@+id/speedThemeIcon"
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:layout_gravity="center"
+                    android:src="@drawable/ic_sun"
+                    android:tint="@color/white" />
+            </FrameLayout>
+        </LinearLayout>
         <LinearLayout
             android:id="@+id/actionNewFolder"
             android:layout_width="wrap_content"
@@ -155,7 +200,7 @@
                 android:text="@string/action_new_folder"
                 android:textSize="13sp"
                 android:textStyle="bold"
-                android:textColor="@color/text_primary_dark" />
+                android:textColor="@color/appTextPrimary" />
             <FrameLayout
                 android:layout_width="44dp"
                 android:layout_height="44dp"
@@ -185,7 +230,7 @@
                 android:text="@string/action_sync_folder"
                 android:textSize="13sp"
                 android:textStyle="bold"
-                android:textColor="@color/text_primary_dark" />
+                android:textColor="@color/appTextPrimary" />
             <FrameLayout
                 android:layout_width="44dp"
                 android:layout_height="44dp"
@@ -215,7 +260,7 @@
                 android:text="@string/action_upload_files"
                 android:textSize="13sp"
                 android:textStyle="bold"
-                android:textColor="@color/text_primary_dark" />
+                android:textColor="@color/appTextPrimary" />
             <FrameLayout
                 android:layout_width="44dp"
                 android:layout_height="44dp"

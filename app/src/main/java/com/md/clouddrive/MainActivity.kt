@@ -33,6 +33,8 @@ class MainActivity : AppCompatActivity() {
 
     private var fab: com.google.android.material.floatingactionbutton.FloatingActionButton? = null
     private var speedDial: LinearLayout? = null
+    private var speedScrim: View? = null
+    private var homeContent: LinearLayout? = null
 
     sealed class Row {
         data class Hero(
@@ -65,8 +67,10 @@ class MainActivity : AppCompatActivity() {
 
         fab = findViewById(R.id.fab)
         speedDial = findViewById(R.id.speedDial)
+        speedScrim = findViewById(R.id.speedScrim)
+        homeContent = findViewById(R.id.homeContent)
 
-        findViewById<ImageButton>(R.id.settingsBtn).setOnClickListener {
+        findViewById<TextView>(R.id.settingsBtn).setOnClickListener {
             startActivity(Intent(this, SettingsActivity::class.java))
         }
 
@@ -75,9 +79,15 @@ class MainActivity : AppCompatActivity() {
         }
 
         fab?.setOnClickListener { toggleSpeed() }
+        findViewById<View>(R.id.actionTheme).setOnClickListener {
+            performHaptic()
+            closeSpeed()
+            ThemeKit.toggle(this)
+        }
         findViewById<View>(R.id.actionUpload).setOnClickListener { closeSpeed(); pickFiles() }
         findViewById<View>(R.id.actionSyncFolder).setOnClickListener { closeSpeed(); pickSyncFolder() }
         findViewById<View>(R.id.actionNewFolder).setOnClickListener { closeSpeed(); createCloudFolder() }
+        speedScrim?.setOnClickListener { closeSpeed() }
 
         Td.init(applicationContext)
         Td.addUpdateHandler(::onUpdate)
@@ -100,13 +110,23 @@ class MainActivity : AppCompatActivity() {
         val on = Prefs.syncOn(this)
         val badge = findViewById<TextView>(R.id.syncBadge)
         badge.text = getString(if (on) R.string.sync_on else R.string.sync_off)
-        badge.setTextColor(if (on) 0xFF00D4A8.toInt() else 0x99FFFFFF.toInt())
+        badge.setTextColor(
+            if (on) ContextCompat.getColor(this, R.color.accent)
+            else ContextCompat.getColor(this, R.color.appTextSecondary)
+        )
+        // keep the FAB theme row in sync with the current mode
+        val themeIcon = findViewById<ImageView>(R.id.speedThemeIcon)
+        val themeLabel = findViewById<TextView>(R.id.speedThemeLabel)
+        themeIcon?.setImageResource(ThemeKit.toggleIcon(this))
+        themeIcon?.setColorFilter(ContextCompat.getColor(this, R.color.white))
+        themeLabel?.setText(ThemeKit.toggleLabel(this))
     }
 
     private fun toggleSpeed() {
         speedOpen = !speedOpen
         val sd = speedDial ?: return
         if (speedOpen) {
+            showScrim()
             sd.visibility = View.VISIBLE
             sd.alpha = 0f
             sd.translationY = 40f
@@ -118,7 +138,36 @@ class MainActivity : AppCompatActivity() {
         performHaptic()
     }
 
+    /** Frosted-glass dim over the whole screen; only the FAB options stay crisp. */
+    private fun showScrim() {
+        val scrim = speedScrim ?: return
+        scrim.alpha = 0f
+        scrim.visibility = View.VISIBLE
+        scrim.animate().alpha(1f).setDuration(200).start()
+        // blur the content behind the scrim (frosted glass) on API 31+
+        if (android.os.Build.VERSION.SDK_INT >= 31) {
+            try {
+                val effect = android.graphics.RenderEffect.createBlurEffect(
+                    24f, 24f, android.graphics.Shader.TileMode.CLAMP
+                )
+                homeContent?.setRenderEffect(effect)
+            } catch (_: Exception) {}
+        }
+    }
+
+    private fun hideScrim() {
+        val scrim = speedScrim ?: return
+        scrim.animate().alpha(0f).setDuration(180)
+            .setListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationEnd(a: Animator) { scrim.visibility = View.GONE }
+            }).start()
+        if (android.os.Build.VERSION.SDK_INT >= 31) {
+            try { homeContent?.setRenderEffect(null) } catch (_: Exception) {}
+        }
+    }
+
     private fun closeSpeed() {
+        if (!speedOpen) return
         speedOpen = false
         val sd = speedDial ?: return
         sd.animate().alpha(0f).translationY(40f).setDuration(180)
@@ -126,6 +175,7 @@ class MainActivity : AppCompatActivity() {
                 override fun onAnimationEnd(a: Animator) { sd.visibility = View.GONE }
             }).start()
         fab?.animate()?.rotation(0f)?.setDuration(220)?.start()
+        hideScrim()
     }
 
     private fun performHaptic() {

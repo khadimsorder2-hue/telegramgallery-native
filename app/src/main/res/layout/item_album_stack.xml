@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/bg_grid_frame"
+    android:foreground="?attr/selectableItemBackground">
+    <!-- album cover -->
+    <ImageView
+        android:id="@+id/stackCover"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="centerCrop"
+        android:visibility="gone"
+        android:contentDescription="@string/albums" />
+    <!-- doc-type cover icon -->
+    <ImageView
+        android:id="@+id/stackDocIcon"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:layout_gravity="center"
+        android:src="@drawable/ic_zip"
+        android:visibility="gone"
+        android:contentDescription="@string/cat_docs" />
+    <!-- bottom gradient -->
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/bg_stack_gradient" />
+    <!-- count badge -->
+    <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:layout_gravity="bottom|start"
+        android:gravity="center_vertical"
+        android:layout_margin="8dp"
+        android:background="@drawable/bg_count_badge"
+        android:paddingLeft="8dp" android:paddingRight="8dp"
+        android:paddingTop="3dp" android:paddingBottom="3dp">
+        <ImageView
+            android:layout_width="11dp"
+            android:layout_height="11dp"
+            android:src="@drawable/ic_album"
+            android:tint="#FFFFFF"
+            android:contentDescription="@string/albums" />
+        <TextView
+            android:id="@+id/stackCount"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginLeft="4dp"
+            android:textSize="10sp"
+            android:textStyle="bold"
+            android:textColor="#FFFFFF" />
+    </LinearLayout>
+    <!-- stack icon top-right -->
+    <ImageView
+        android:layout_width="16dp"
+        android:layout_height="16dp"
+        android:layout_gravity="top|end"
+        android:layout_margin="8dp"
+        android:src="@drawable/ic_album"
+        android:tint="#FFFFFF"
+        android:alpha="0.85"
+        android:contentDescription="@string/albums" />
+</FrameLayout>

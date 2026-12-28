@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:background="@drawable/bg_sheet"
+    android:paddingLeft="20dp" android:paddingRight="20dp"
+    android:paddingBottom="26dp">
+    <View
+        android:layout_width="40dp"
+        android:layout_height="4dp"
+        android:layout_gravity="center_horizontal"
+        android:layout_marginTop="12dp"
+        android:layout_marginBottom="14dp"
+        android:background="@drawable/bg_pill_option" />
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="@string/scale"
+        android:textSize="17sp"
+        android:textStyle="bold"
+        android:textColor="@color/appTextPrimary" />
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:layout_marginTop="10dp">
+        <TextView
+            android:id="@+id/optFit"
+            android:layout_width="0dp"
+            android:layout_height="42dp"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:background="@drawable/bg_pill_option"
+            android:text="@string/scale_fit"
+            android:textSize="14sp"
+            android:textStyle="bold"
+            android:textColor="@color/appTextPrimary" />
+        <TextView
+            android:id="@+id/optFill"
+            android:layout_width="0dp"
+            android:layout_height="42dp"
+            android:layout_weight="1"
+            android:layout_marginLeft="10dp"
+            android:gravity="center"
+            android:background="@drawable/bg_pill_option"
+            android:text="@string/scale_fill"
+            android:textSize="14sp"
+            android:textStyle="bold"
+            android:textColor="@color/appTextPrimary" />
+    </LinearLayout>
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:layout_marginTop="18dp">
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/fullscreen"
+                android:textSize="15sp"
+                android:textStyle="bold"
+                android:textColor="@color/appTextPrimary" />
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/fullscreen_desc"
+                android:textSize="12sp"
+                android:textColor="@color/appTextSecondary" />
+        </LinearLayout>
+        <androidx.appcompat.widget.SwitchCompat
+            android:id="@+id/optFullscreen"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content" />
+    </LinearLayout>
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="@string/rotation"
+        android:textSize="15sp"
+        android:textStyle="bold"
+        android:textColor="@color/appTextPrimary"
+        android:layout_marginTop="18dp" />
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:layout_marginTop="10dp">
+        <TextView
+            android:id="@+id/optRotAuto"
+            android:layout_width="0dp"
+            android:layout_height="42dp"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:background="@drawable/bg_pill_option"
+            android:text="@string/rot_auto"
+            android:textSize="14sp"
+            android:textStyle="bold"
+            android:textColor="@color/appTextPrimary" />
+        <TextView
+            android:id="@+id/optRotLand"
+            android:layout_width="0dp"
+            android:layout_height="42dp"
+            android:layout_weight="1"
+            android:layout_marginLeft="10dp"
+            android:gravity="center"
+            android:background="@drawable/bg_pill_option"
+            android:text="@string/rot_landscape"
+            android:textSize="14sp"
+            android:textStyle="bold"
+            android:textColor="@color/appTextPrimary" />
+        <TextView
+            android:id="@+id/optRotPort"
+            android:layout_width="0dp"
+            android:layout_height="42dp"
+            android:layout_weight="1"
+            android:layout_marginLeft="10dp"
+            android:gravity="center"
+            android:background="@drawable/bg_pill_option"
+            android:text="@string/rot_portrait"
+            android:textSize="14sp"
+            android:textStyle="bold"
+            android:textColor="@color/appTextPrimary" />
+    </LinearLayout>
+</LinearLayout>

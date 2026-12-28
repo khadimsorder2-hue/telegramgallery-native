@@ -4,7 +4,7 @@
     android:layout_height="wrap_content"
     android:textSize="12sp"
     android:textStyle="bold"
-    android:textColor="#80FFFFFF"
+    android:textColor="@color/appTextFaint"
     android:letterSpacing="0.08"
     android:layout_marginTop="18dp"
     android:layout_marginBottom="8dp"

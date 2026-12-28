@@ -18,7 +18,7 @@
             android:layout_height="40dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:src="@drawable/ic_back"
-            android:tint="@color/white"
+            android:tint="@color/appIconTint"
             android:contentDescription="@string/back" />
         <TextView
             android:id="@+id/folderTitle"
@@ -27,7 +27,7 @@
             android:layout_weight="1"
             android:textSize="20sp"
             android:textStyle="bold"
-            android:textColor="@color/white"
+            android:textColor="@color/appTextPrimary"
             android:maxLines="1" android:ellipsize="end"
             android:layout_marginLeft="6dp" />
         <ImageButton
@@ -36,7 +36,7 @@
             android:layout_height="40dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:src="@drawable/ic_upload"
-            android:tint="#CCFFFFFF"
+            android:tint="@color/appIconTintSoft"
             android:contentDescription="@string/upload" />
     </LinearLayout>
     <!-- Category chips -->
@@ -107,7 +107,7 @@
             android:layout_gravity="center"
             android:text="@string/empty_folder"
             android:textSize="14sp"
-            android:textColor="#80FFFFFF"
+            android:textColor="@color/appTextFaint"
             android:gravity="center"
             android:visibility="gone" />
     </FrameLayout>

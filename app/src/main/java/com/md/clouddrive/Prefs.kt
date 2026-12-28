@@ -52,6 +52,7 @@ object Prefs {
     const val K_TOTAL_BYTES = "stat_uploads_bytes"
 
     fun theme(ctx: Context) = sp(ctx).getInt(K_THEME, 0)
+    fun setTheme(ctx: Context, mode: Int) { sp(ctx).edit().putInt(K_THEME, mode).apply() }
     fun grid(ctx: Context) = sp(ctx).getInt(K_GRID, 3).coerceIn(2, 5)
     fun syncOn(ctx: Context) = sp(ctx).getBoolean(K_SYNC_ON, false)
     fun syncWifiOnly(ctx: Context) = sp(ctx).getBoolean(K_SYNC_WIFI_ONLY, true)

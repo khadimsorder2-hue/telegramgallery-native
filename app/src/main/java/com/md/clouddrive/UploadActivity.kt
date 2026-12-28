@@ -7,6 +7,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.widget.*
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 
 /**
  * Premium upload flow: pick destination (Saved Messages or cloud folder),
@@ -57,8 +58,9 @@ class UploadActivity : AppCompatActivity() {
                 text = title
                 tag = id
                 isChecked = checked
-                setTextColor(0xFFFFFFFF.toInt())
-                buttonTintList = android.content.res.ColorStateList.valueOf(0xFF2AABEE.toInt())
+                setTextColor(ContextCompat.getColor(this@UploadActivity, R.color.appTextPrimary))
+                buttonTintList = android.content.res.ColorStateList.valueOf(
+                    ContextCompat.getColor(this@UploadActivity, R.color.primary))
                 setPadding(0, 14, 0, 14)
                 textSize = 15f
             }
@@ -122,7 +124,7 @@ class UploadActivity : AppCompatActivity() {
                     val tv = row.findViewById<TextView>(R.id.fileName)
                     if (tv.text.toString() == name) {
                         row.findViewById<ImageView>(R.id.fileStatus)
-                            .setColorFilter(0xFF00D4A8.toInt())
+                            .setColorFilter(ContextCompat.getColor(this@UploadActivity, R.color.accent))
                     }
                 }
                 if (doneCount >= uris.size) {

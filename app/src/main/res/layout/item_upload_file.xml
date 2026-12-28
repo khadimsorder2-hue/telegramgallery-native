@@ -28,14 +28,14 @@
             android:layout_height="wrap_content"
             android:textSize="14sp"
             android:textStyle="bold"
-            android:textColor="@color/white"
+            android:textColor="@color/appTextPrimary"
             android:maxLines="1" android:ellipsize="middle" />
         <TextView
             android:id="@+id/fileSize"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:textSize="11sp"
-            android:textColor="#80FFFFFF"
+            android:textColor="@color/appTextFaint"
             android:layout_marginTop="1dp" />
     </LinearLayout>
     <ImageView

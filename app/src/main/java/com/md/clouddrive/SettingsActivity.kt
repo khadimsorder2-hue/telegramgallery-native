@@ -8,6 +8,7 @@ import android.widget.*
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.SwitchCompat
+import androidx.core.content.ContextCompat
 import org.drinkless.tdlib.TdApi
 
 /**
@@ -55,13 +56,12 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun row(
-        icon: Int, title: String, desc: String?,
+        title: String, desc: String?,
         checked: Boolean? = null,
         value: String? = null,
         onClick: ((row: View, sw: SwitchCompat?) -> Unit)? = null
     ): View {
         val v = layoutInflater.inflate(R.layout.item_setting_row, sections, false)
-        v.findViewById<ImageView>(R.id.rowIcon).setImageResource(icon)
         v.findViewById<TextView>(R.id.rowTitle).text = title
         val descV = v.findViewById<TextView>(R.id.rowDesc)
         if (desc != null) { descV.text = desc; descV.visibility = View.VISIBLE }
@@ -94,11 +94,11 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun toggleRow(
-        icon: Int, title: String, desc: String?, key: String,
+        title: String, desc: String?, key: String,
         onChange: ((Boolean) -> Unit)? = null
     ): View {
         val sp = getSharedPreferences("telecloud_prefs", MODE_PRIVATE)
-        val v = row(icon, title, desc, checked = sp.getBoolean(key, false))
+        val v = row(title, desc, checked = sp.getBoolean(key, false))
         val sw = v.findViewById<SwitchCompat>(R.id.rowSwitch)
         sw.setOnCheckedChangeListener { _, isChecked ->
             sp.edit().putBoolean(key, isChecked).apply()
@@ -145,7 +145,7 @@ class SettingsActivity : AppCompatActivity() {
             val tv = TextView(this)
             tv.text = getString(R.string.no_sync_folders)
             tv.textSize = 12f
-            tv.setTextColor(0x80FFFFFF.toInt())
+            tv.setTextColor(ContextCompat.getColor(this, R.color.appTextFaint))
             list.addView(tv)
             return
         }
@@ -210,7 +210,7 @@ class SettingsActivity : AppCompatActivity() {
         header(getString(R.string.sec_appearance))
         currentTheme = Prefs.theme(this)
 
-        row(R.drawable.ic_view, getString(R.string.theme_mode),
+        row(getString(R.string.theme_mode),
             desc = null, value = themeName(currentTheme)) { _, _ ->
             val names = arrayOf(
                 getString(R.string.theme_system),
@@ -222,16 +222,16 @@ class SettingsActivity : AppCompatActivity() {
                 .setTitle(R.string.theme_mode)
                 .setSingleChoiceItems(names, currentTheme) { d, which ->
                     currentTheme = which
-                    getSharedPreferences("telecloud_prefs", MODE_PRIVATE)
-                        .edit().putInt(Prefs.K_THEME, which).apply()
+                    Prefs.setTheme(this, which)
                     d.dismiss()
-                    Toast.makeText(this, R.string.restart_apply, Toast.LENGTH_SHORT).show()
+                    // applies instantly across the app
+                    ThemeKit.apply(this)
                 }
                 .setNegativeButton(R.string.cancel, null)
                 .show()
         }
 
-        row(R.drawable.ic_photo, getString(R.string.grid_columns),
+        row(getString(R.string.grid_columns),
             null, value = "${Prefs.grid(this)}") { _, _ ->
             val sp = getSharedPreferences("telecloud_prefs", MODE_PRIVATE)
             val next = (sp.getInt(Prefs.K_GRID, 3) % 5) + 1
@@ -246,13 +246,13 @@ class SettingsActivity : AppCompatActivity() {
                 .show()
         }
 
-        toggleRow(R.drawable.ic_play, getString(R.string.animations),
+        toggleRow(getString(R.string.animations),
             getString(R.string.animations_desc), Prefs.K_ANIMATIONS)
-        toggleRow(R.drawable.ic_view, getString(R.string.haptics),
+        toggleRow(getString(R.string.haptics),
             getString(R.string.haptics_desc), Prefs.K_HAPTICS)
-        toggleRow(R.drawable.ic_view, getString(R.string.app_lock),
+        toggleRow(getString(R.string.app_lock),
             getString(R.string.app_lock_desc), Prefs.K_FINGERPRINT)
-        toggleRow(R.drawable.ic_view, getString(R.string.incognito),
+        toggleRow(getString(R.string.incognito),
             getString(R.string.incognito_desc), Prefs.K_INCOGNITO) { on ->
             if (android.os.Build.VERSION.SDK_INT >= 33 && on) {
                 requestPermissions(arrayOf(android.Manifest.permission.USE_FINGERPRINT), 0)
@@ -269,18 +269,18 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun buildGallery() {
         header(getString(R.string.sec_gallery))
-        toggleRow(R.drawable.ic_view, getString(R.string.hq_thumbs),
+        toggleRow(getString(R.string.hq_thumbs),
             getString(R.string.hq_thumbs_desc), Prefs.K_HQ_THUMB)
-        toggleRow(R.drawable.ic_download, getString(R.string.auto_download),
+        toggleRow(getString(R.string.auto_download),
             getString(R.string.auto_download_desc), Prefs.K_AUTO_DOWNLOAD)
-        toggleRow(R.drawable.ic_view, getString(R.string.show_dates),
+        toggleRow(getString(R.string.show_dates),
             getString(R.string.show_dates_desc), Prefs.K_BUBBLE_DATE)
-        toggleRow(R.drawable.ic_delete, getString(R.string.confirm_delete),
+        toggleRow(getString(R.string.confirm_delete),
             getString(R.string.confirm_delete_desc), Prefs.K_CONFIRM_DELETE)
-        toggleRow(R.drawable.ic_view, getString(R.string.keep_screen_on),
+        toggleRow(getString(R.string.keep_screen_on),
             getString(R.string.keep_screen_on_desc), Prefs.K_KEEP_SCREEN_ON)
 
-        row(R.drawable.ic_sync, getString(R.string.sort_order), null,
+        row(getString(R.string.sort_order), null,
             value = getString(if (Prefs.sortOrder(this) == 0) R.string.sort_newest else R.string.sort_oldest)) { _, _ ->
             val sp = getSharedPreferences("telecloud_prefs", MODE_PRIVATE)
             val cur = sp.getInt(Prefs.K_SORT, 0)
@@ -291,12 +291,12 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun buildUploads() {
         header(getString(R.string.sec_uploads))
-        toggleRow(R.drawable.ic_folder, getString(R.string.album_group),
+        toggleRow(getString(R.string.album_group),
             getString(R.string.album_group_desc), Prefs.K_ALBUM_GROUP)
-        toggleRow(R.drawable.ic_photo, getString(R.string.compress_images),
+        toggleRow(getString(R.string.compress_images),
             getString(R.string.compress_images_desc), Prefs.K_UPLOAD_COMPRESS_IMG)
 
-        row(R.drawable.ic_video, getString(R.string.video_quality), null,
+        row(getString(R.string.video_quality), null,
             value = getString(if (Prefs.videoQuality(this) == 0) R.string.quality_original else R.string.quality_compressed)) { _, _ ->
             val sp = getSharedPreferences("telecloud_prefs", MODE_PRIVATE)
             val cur = sp.getInt(Prefs.K_VIDEO_QUALITY, 0)
@@ -306,12 +306,12 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun buildDataBattery() {
         header(getString(R.string.sec_battery))
-        toggleRow(R.drawable.ic_sync, getString(R.string.battery_saver),
+        toggleRow(getString(R.string.battery_saver),
             getString(R.string.battery_saver_desc), Prefs.K_BATTERY_SAVER)
-        toggleRow(R.drawable.ic_folder, getString(R.string.low_ram),
+        toggleRow(getString(R.string.low_ram),
             getString(R.string.low_ram_desc), Prefs.K_LOW_RAM)
 
-        row(R.drawable.ic_sync, getString(R.string.sync_interval), null,
+        row(getString(R.string.sync_interval), null,
             value = "${Prefs.syncInterval(this)} min") { _, _ ->
             val sp = getSharedPreferences("telecloud_prefs", MODE_PRIVATE)
             val opts = arrayOf("15", "30", "60", "120", "360")
@@ -331,21 +331,21 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun buildNotifications() {
         header(getString(R.string.sec_notifications))
-        toggleRow(R.drawable.ic_info, getString(R.string.notif_enabled),
+        toggleRow(getString(R.string.notif_enabled),
             getString(R.string.notif_enabled_desc), Prefs.K_NOTIF)
-        toggleRow(R.drawable.ic_audio, getString(R.string.notif_sound),
+        toggleRow(getString(R.string.notif_sound),
             getString(R.string.notif_sound_desc), Prefs.K_NOTIF_SOUND)
-        toggleRow(R.drawable.ic_view, getString(R.string.notif_vibrate),
+        toggleRow(getString(R.string.notif_vibrate),
             getString(R.string.notif_vibrate_desc), Prefs.K_NOTIF_VIBRATE)
     }
 
     private fun buildStorage() {
         header(getString(R.string.sec_storage))
 
-        toggleRow(R.drawable.ic_sync, getString(R.string.show_stats),
+        toggleRow(getString(R.string.show_stats),
             getString(R.string.show_stats_desc), Prefs.K_STATS)
 
-        row(R.drawable.ic_info, getString(R.string.cache_stats), null,
+        row(getString(R.string.cache_stats), null,
             value = getString(R.string.loading)) { _, _ -> }
 
         // fill cache stats asynchronously
@@ -366,7 +366,7 @@ class SettingsActivity : AppCompatActivity() {
             }
         }.start()
 
-        row(R.drawable.ic_delete, getString(R.string.clear_cache),
+        row(getString(R.string.clear_cache),
             getString(R.string.clear_cache_desc)) { _, _ ->
             AlertDialog.Builder(this)
                 .setTitle(R.string.clear_cache)
@@ -400,11 +400,11 @@ class SettingsActivity : AppCompatActivity() {
     private fun buildAccount() {
         header(getString(R.string.sec_account))
 
-        row(R.drawable.ic_upload, getString(R.string.upload_stats), null,
+        row(getString(R.string.upload_stats), null,
             value = getString(R.string.stat_fmt,
                 Prefs.totalUploads(this), Media.formatBytes(Prefs.totalBytes(this)))) { _, _ -> }
 
-        row(R.drawable.ic_delete, getString(R.string.logout), getString(R.string.logout_confirm)) { _, _ ->
+        row(getString(R.string.logout), getString(R.string.logout_confirm)) { _, _ ->
             AlertDialog.Builder(this)
                 .setTitle(R.string.logout)
                 .setMessage(R.string.logout_confirm)
@@ -424,8 +424,8 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun buildAbout() {
         header(getString(R.string.sec_about))
-        row(R.drawable.ic_info, getString(R.string.version), null, value = "3.0") { _, _ -> }
-        row(R.drawable.ic_info, getString(R.string.about_privacy), null) { _, _ ->
+        row(getString(R.string.version), null, value = "34.3") { _, _ -> }
+        row(getString(R.string.about_privacy), null) { _, _ ->
             AlertDialog.Builder(this)
                 .setTitle(R.string.about_privacy)
                 .setMessage(R.string.about_privacy_text)

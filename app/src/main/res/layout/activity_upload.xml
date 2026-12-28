@@ -17,7 +17,7 @@
             android:layout_height="40dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:src="@drawable/ic_back"
-            android:tint="@color/white"
+            android:tint="@color/appIconTint"
             android:contentDescription="@string/back" />
         <TextView
             android:layout_width="0dp"
@@ -26,7 +26,7 @@
             android:text="@string/upload_to"
             android:textSize="20sp"
             android:textStyle="bold"
-            android:textColor="@color/white"
+            android:textColor="@color/appTextPrimary"
             android:layout_marginLeft="8dp" />
     </LinearLayout>
     <ScrollView
@@ -45,7 +45,7 @@
                 android:text="@string/choose_destination"
                 android:textSize="13sp"
                 android:textStyle="bold"
-                android:textColor="#99FFFFFF"
+                android:textColor="@color/appTextSecondary"
                 android:layout_marginBottom="10dp" />
             <RadioGroup
                 android:id="@+id/destGroup"
@@ -60,7 +60,7 @@
                 android:text="@string/files_selected"
                 android:textSize="13sp"
                 android:textStyle="bold"
-                android:textColor="#99FFFFFF"
+                android:textColor="@color/appTextSecondary"
                 android:layout_marginTop="20dp"
                 android:layout_marginBottom="10dp" />
             <LinearLayout
@@ -81,7 +81,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:textSize="12sp"
-            android:textColor="#99FFFFFF"
+            android:textColor="@color/appTextSecondary"
             android:gravity="center"
             android:layout_marginBottom="8dp"
             android:visibility="gone" />
