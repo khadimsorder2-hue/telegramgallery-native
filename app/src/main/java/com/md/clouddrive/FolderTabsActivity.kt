@@ -228,11 +228,13 @@ class FolderTabsActivity : AppCompatActivity() {
                 loading = false
                 loadingView.visibility = View.GONE
                 if (res == null) { endReached = true; checkEmpty(); return@runOnUiThread }
-                val seen = items.map { it.messageId }.toHashSet()
-                for (m in fetched) {
-                    val it = Media.Item.fromMessage(m) ?: continue
-                    if (!itemMatches(it)) continue
-                    if (seen.add(it.messageId)) { items.add(it); needRebuild = true }
+                synchronized(items) {
+                    val seen = items.map { it.messageId }.toHashSet()
+                    for (m in fetched) {
+                        val it = Media.Item.fromMessage(m) ?: continue
+                        if (!itemMatches(it)) continue
+                        if (seen.add(it.messageId)) { items.add(it); needRebuild = true }
+                    }
                 }
                 if (needRebuild) {
                     rebuildRows()
@@ -319,22 +321,24 @@ class FolderTabsActivity : AppCompatActivity() {
     // ------------------------------------------------------------------
 
     private fun rebuildRows() {
-        rows.clear()
-        var i = 0
-        while (i < items.size) {
-            val it = items[i]
-            if (it.albumId != 0L && it.albumId !in expandedAlbums) {
-                var j = i
-                while (j < items.size && items[j].albumId == it.albumId) j++
-                rows.add(Row.Stack(items.subList(i, j).toList()))
-                i = j
-            } else {
-                val collapseFor = if (it.albumId != 0L &&
-                    (i == 0 || items[i - 1].albumId != it.albumId)) it.albumId else null
-                val row = if (it.isDocument || it.isAudio) Row.Doc(it, collapseFor)
-                          else Row.Cell(it, collapseFor)
-                rows.add(row)
-                i++
+        synchronized(items) {
+            rows.clear()
+            var i = 0
+            while (i < items.size) {
+                val it = items[i]
+                if (it.albumId != 0L && it.albumId !in expandedAlbums) {
+                    var j = i
+                    while (j < items.size && items[j].albumId == it.albumId) j++
+                    rows.add(Row.Stack(items.subList(i, j).toList()))
+                    i = j
+                } else {
+                    val collapseFor = if (it.albumId != 0L &&
+                        (i == 0 || items[i - 1].albumId != it.albumId)) it.albumId else null
+                    val row = if (it.isDocument || it.isAudio) Row.Doc(it, collapseFor)
+                              else Row.Cell(it, collapseFor)
+                    rows.add(row)
+                    i++
+                }
             }
         }
     }
@@ -651,7 +655,7 @@ class FolderTabsActivity : AppCompatActivity() {
      * included), so prev/next keeps working inside AND beyond the album.
      */
     private fun openViewerFor(item: Media.Item) {
-        val ids = items.map { it.messageId }.toLongArray()
+        val ids = synchronized(items) { items.map { it.messageId }.toLongArray() }
         startActivity(Intent(this, ViewerActivity::class.java).apply {
             putExtra("chatId", chatId)
             putExtra("startId", item.messageId)
