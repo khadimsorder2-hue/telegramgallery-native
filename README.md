@@ -17,7 +17,15 @@ is no other server anywhere in this app.
 - **Images**: Glide for efficient cached rendering
 - **UI**: native Views only — zero WebView usage
 
-## Features (v34.5)
+## What's new in v34.6
+- Enforced biometric App Lock (cold start + background return, glass unlock screen)
+- Photo pinch-zoom / pan / double-tap in the viewer
+- Video: ±10s skip, mute/unmute, playback speed (0.5x-2x)
+- Selection action bar: select all / save / share / delete (with auto-download)
+- Long-press context menu + file Details sheet (name, MIME, size, resolution, date)
+- Folder search, pull-to-refresh, oldest-first sorting, premium empty state
+
+## Features (v34.6)
 
 - Phone + code + cloud-password login
 - Saved Messages + cloud folders (private channels), category browser with
