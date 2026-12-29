@@ -31,6 +31,14 @@
             android:maxLines="1" android:ellipsize="end"
             android:layout_marginLeft="6dp" />
         <ImageButton
+            android:id="@+id/searchBtn"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:src="@drawable/ic_search"
+            android:tint="@color/appIconTintSoft"
+            android:contentDescription="@string/search_files" />
+        <ImageButton
             android:id="@+id/uploadHereBtn"
             android:layout_width="40dp"
             android:layout_height="40dp"
@@ -39,8 +47,106 @@
             android:tint="@color/appIconTintSoft"
             android:contentDescription="@string/upload" />
     </LinearLayout>
+    <!-- Search bar (hidden until the search icon is tapped) -->
+    <LinearLayout
+        android:id="@+id/searchBar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:layout_marginLeft="14dp" android:layout_marginRight="14dp"
+        android:layout_marginBottom="6dp"
+        android:background="@drawable/bg_input"
+        android:paddingLeft="12dp" android:paddingRight="6dp"
+        android:paddingTop="6dp" android:paddingBottom="6dp"
+        android:visibility="gone">
+        <EditText
+            android:id="@+id/searchInput"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:background="@null"
+            android:hint="@string/search_hint"
+            android:textSize="14sp"
+            android:textColorHint="@color/appTextFaint"
+            android:textColor="@color/appTextPrimary"
+            android:maxLines="1"
+            android:inputType="text"
+            android:imeOptions="actionSearch" />
+        <ImageButton
+            android:id="@+id/searchClear"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:src="@drawable/ic_close"
+            android:tint="@color/appIconTintSoft"
+            android:contentDescription="@string/clear" />
+    </LinearLayout>
+    <!-- Selection action bar (premium) -->
+    <LinearLayout
+        android:id="@+id/selectionBar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:background="@drawable/bg_card"
+        android:layout_marginLeft="10dp" android:layout_marginRight="10dp"
+        android:layout_marginBottom="6dp"
+        android:paddingLeft="6dp" android:paddingRight="6dp"
+        android:visibility="gone">
+        <ImageButton
+            android:id="@+id/selClose"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:src="@drawable/ic_close"
+            android:tint="@color/appIconTint"
+            android:contentDescription="@string/cancel" />
+        <TextView
+            android:id="@+id/selCount"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginLeft="2dp"
+            android:textSize="14sp"
+            android:textStyle="bold"
+            android:textColor="@color/appTextPrimary" />
+        <ImageButton
+            android:id="@+id/selAll"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:src="@drawable/ic_select_all"
+            android:tint="@color/appIconTint"
+            android:contentDescription="@string/select_all" />
+        <ImageButton
+            android:id="@+id/selDownload"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:src="@drawable/ic_download"
+            android:tint="@color/appIconTint"
+            android:contentDescription="@string/save_to_phone" />
+        <ImageButton
+            android:id="@+id/selShare"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:src="@drawable/ic_share"
+            android:tint="@color/appIconTint"
+            android:contentDescription="@string/share" />
+        <ImageButton
+            android:id="@+id/selDelete"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:src="@drawable/ic_delete"
+            android:tint="@color/cat_album"
+            android:contentDescription="@string/delete" />
+    </LinearLayout>
     <!-- Category chips -->
     <HorizontalScrollView
+        android:id="@+id/chipScroll"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:scrollbars="none"
@@ -56,13 +162,18 @@
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1">
-        <androidx.recyclerview.widget.RecyclerView
-            android:id="@+id/mediaRecycler"
+        <androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+            android:id="@+id/swipeRefresh"
             android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:paddingLeft="2dp" android:paddingRight="2dp"
-            android:paddingBottom="20dp"
-            android:clipToPadding="false" />
+            android:layout_height="match_parent">
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/mediaRecycler"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:paddingLeft="2dp" android:paddingRight="2dp"
+                android:paddingBottom="20dp"
+                android:clipToPadding="false" />
+        </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
         <!-- premium loading shimmer -->
         <LinearLayout
             android:id="@+id/loadingView"
@@ -100,15 +211,40 @@
                     android:background="@drawable/bg_shimmer_cell" />
             </LinearLayout>
         </LinearLayout>
-        <TextView
+        <!-- premium empty state -->
+        <LinearLayout
             android:id="@+id/emptyView"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="center"
-            android:text="@string/empty_folder"
-            android:textSize="14sp"
-            android:textColor="@color/appTextFaint"
+            android:orientation="vertical"
             android:gravity="center"
-            android:visibility="gone" />
+            android:visibility="gone">
+            <ImageView
+                android:layout_width="76dp"
+                android:layout_height="76dp"
+                android:src="@drawable/ic_album"
+                android:background="@drawable/bg_fab_ring"
+                android:padding="20dp"
+                android:tint="#66FFFFFF"
+                android:contentDescription="@string/empty_folder" />
+            <TextView
+                android:id="@+id/emptyTitle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:text="@string/empty_title"
+                android:textSize="15sp"
+                android:textStyle="bold"
+                android:textColor="@color/appTextSecondary" />
+            <TextView
+                android:layout_width="220dp"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="@string/empty_sub"
+                android:textSize="12sp"
+                android:gravity="center"
+                android:textColor="@color/appTextFaint" />
+        </LinearLayout>
     </FrameLayout>
 </LinearLayout>

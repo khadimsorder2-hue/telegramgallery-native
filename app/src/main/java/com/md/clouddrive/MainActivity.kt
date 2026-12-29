@@ -125,13 +125,14 @@ class MainActivity : AppCompatActivity() {
     private fun toggleSpeed() {
         speedOpen = !speedOpen
         val sd = speedDial ?: return
+        val dur = if (Prefs.animations(this)) 220L else 0L
         if (speedOpen) {
             showScrim()
             sd.visibility = View.VISIBLE
             sd.alpha = 0f
             sd.translationY = 40f
-            sd.animate().alpha(1f).translationY(0f).setDuration(220).start()
-            fab?.animate()?.rotation(135f)?.setDuration(220)?.start()
+            sd.animate().alpha(1f).translationY(0f).setDuration(dur).start()
+            fab?.animate()?.rotation(135f)?.setDuration(dur)?.start()
         } else {
             closeSpeed()
         }
@@ -141,9 +142,9 @@ class MainActivity : AppCompatActivity() {
     /** Frosted-glass dim over the whole screen; only the FAB options stay crisp. */
     private fun showScrim() {
         val scrim = speedScrim ?: return
-        scrim.alpha = 0f
+        scrim.alpha = if (Prefs.animations(this)) 0f else 1f
         scrim.visibility = View.VISIBLE
-        scrim.animate().alpha(1f).setDuration(200).start()
+        scrim.animate().alpha(1f).setDuration(if (Prefs.animations(this)) 200L else 0L).start()
         // blur the content behind the scrim (frosted glass) on API 31+
         if (android.os.Build.VERSION.SDK_INT >= 31) {
             try {

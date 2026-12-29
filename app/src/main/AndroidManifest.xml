@@ -69,6 +69,13 @@
             android:theme="@style/Theme.TeleCloud.Black" />
 
         <activity
+            android:name=".LockActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:screenOrientation="portrait"
+            android:theme="@style/Theme.TeleCloud.Black" />
+
+        <activity
             android:name=".UploadActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />

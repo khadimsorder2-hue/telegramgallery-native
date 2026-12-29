@@ -250,8 +250,27 @@ class SettingsActivity : AppCompatActivity() {
             getString(R.string.animations_desc), Prefs.K_ANIMATIONS)
         toggleRow(getString(R.string.haptics),
             getString(R.string.haptics_desc), Prefs.K_HAPTICS)
-        toggleRow(getString(R.string.app_lock),
-            getString(R.string.app_lock_desc), Prefs.K_FINGERPRINT)
+        val lockSp = getSharedPreferences("telecloud_prefs", MODE_PRIVATE)
+        val lockRow = row(getString(R.string.app_lock),
+            getString(R.string.app_lock_desc),
+            checked = lockSp.getBoolean(Prefs.K_FINGERPRINT, false))
+        val lockSw = lockRow.findViewById<SwitchCompat>(R.id.rowSwitch)
+        lockSw.setOnCheckedChangeListener { _, isChecked ->
+            lockSp.edit().putBoolean(Prefs.K_FINGERPRINT, isChecked).apply()
+            if (isChecked) {
+                if (!AppLock.hardwareAvailable(this)) {
+                    lockSp.edit().putBoolean(Prefs.K_FINGERPRINT, false).apply()
+                    lockSw.isChecked = false
+                    Toast.makeText(this, R.string.app_lock_unavailable, Toast.LENGTH_LONG).show()
+                } else {
+                    AppLock.reset()
+                    Toast.makeText(this, R.string.app_lock_enabled_toast, Toast.LENGTH_LONG).show()
+                }
+            } else {
+                AppLock.reset()
+                Toast.makeText(this, R.string.app_lock_off_toast, Toast.LENGTH_SHORT).show()
+            }
+        }
         toggleRow(getString(R.string.incognito),
             getString(R.string.incognito_desc), Prefs.K_INCOGNITO) { on ->
             if (android.os.Build.VERSION.SDK_INT >= 33 && on) {
@@ -424,7 +443,7 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun buildAbout() {
         header(getString(R.string.sec_about))
-        row(getString(R.string.version), null, value = "34.5") { _, _ -> }
+        row(getString(R.string.version), null, value = "34.6") { _, _ -> }
         row(getString(R.string.about_privacy), null) { _, _ ->
             AlertDialog.Builder(this)
                 .setTitle(R.string.about_privacy)

@@ -78,6 +78,14 @@
             android:tint="@color/white"
             android:contentDescription="@string/open_with" />
         <ImageButton
+            android:id="@+id/viewerInfo"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:src="@drawable/ic_info"
+            android:tint="@color/white"
+            android:contentDescription="@string/details" />
+        <ImageButton
             android:id="@+id/viewerOptions"
             android:layout_width="40dp"
             android:layout_height="40dp"

@@ -196,4 +196,55 @@
     <string name="folder_note">Cloud folders are your own private channels on Telegram.</string>
     <string name="pick_media">Pick files</string>
     <string name="err_td">Telegram connection problem. Check your internet and try again.</string>
+
+    <!-- v34.6: app lock -->
+    <string name="lock_title">Unlock TeleCloud</string>
+    <string name="lock_subtitle">Confirm it is you to open your cloud</string>
+    <string name="lock_unlock">Unlock</string>
+    <string name="lock_no_biometric">No fingerprint or screen lock is set up — tap Unlock to continue</string>
+    <string name="app_lock_enabled_toast">App lock is on — TeleCloud will ask for your fingerprint</string>
+    <string name="app_lock_off_toast">App lock is off</string>
+    <string name="app_lock_unavailable">No biometric hardware or screen lock found on this device</string>
+    <!-- v34.6: search -->
+    <string name="search_files">Search files</string>
+    <string name="search_hint">Search this folder…</string>
+    <string name="search_none">No file matches “%1$s”</string>
+    <string name="clear">Clear</string>
+    <!-- v34.6: selection -->
+    <string name="select_all">Select all</string>
+    <string name="save_to_phone">Save to phone</string>
+    <string name="share">Share</string>
+    <string name="details">Details</string>
+    <string name="saved_n_fmt">%1$d files saved to Downloads</string>
+    <string name="preparing_share">Preparing files to share…</string>
+    <string name="share_ready_capped">Sharing first %1$d files (Telegram limits share lists)</string>
+    <string name="nothing_saved">Nothing to save yet — wait for downloads</string>
+    <string name="delete_selected_q">Delete %1$d selected files from Telegram?</string>
+    <string name="deleted_n_fmt">%1$d files deleted</string>
+    <!-- v34.6: context sheet -->
+    <string name="ctx_view">View</string>
+    <string name="ctx_open_with">Open with…</string>
+    <string name="ctx_details">Details</string>
+    <string name="ctx_save">Save to phone</string>
+    <string name="ctx_share">Share</string>
+    <string name="ctx_select">Select</string>
+    <string name="ctx_delete">Delete</string>
+    <!-- v34.6: info sheet -->
+    <string name="info_name">Name</string>
+    <string name="info_type">Type</string>
+    <string name="info_size">Size</string>
+    <string name="info_res">Resolution</string>
+    <string name="info_dur">Duration</string>
+    <string name="info_date">Uploaded</string>
+    <string name="info_album">Album</string>
+    <!-- v34.6: empty state -->
+    <string name="empty_title">Nothing here yet</string>
+    <string name="empty_sub">Files you upload to this folder will show up here</string>
+    <!-- v34.6: video controls -->
+    <string name="video_rewind_10">Back 10 seconds</string>
+    <string name="video_forward_10">Forward 10 seconds</string>
+    <string name="video_mute">Mute / unmute</string>
+    <string name="video_speed">Playback speed</string>
+    <!-- v34.6: misc -->
+    <string name="pull_refresh">Pull to refresh</string>
 </resources>

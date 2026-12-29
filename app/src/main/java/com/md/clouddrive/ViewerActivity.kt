@@ -43,6 +43,10 @@ class ViewerActivity : AppCompatActivity() {
 
     private var mediaPlayer: MediaPlayer? = null
 
+    // video audio prefs (session)
+    private var videoMuted = false
+    private var videoSpeed = 1f
+
     private lateinit var loadingOverlay: View
     private lateinit var loadingPct: TextView
     private lateinit var topBar: View
@@ -85,6 +89,7 @@ class ViewerActivity : AppCompatActivity() {
         findViewById<ImageButton>(R.id.viewerDelete).setOnClickListener { deleteCurrent() }
         findViewById<ImageButton>(R.id.viewerOpenWith).setOnClickListener { openWithCurrent() }
         findViewById<ImageButton>(R.id.viewerOptions).setOnClickListener { showVideoOptions() }
+        findViewById<ImageButton>(R.id.viewerInfo).setOnClickListener { showInfoSheet(currentItem()) }
         findViewById<ImageButton>(R.id.viewerPrev).setOnClickListener {
             val p = pager.currentItem
             if (p > 0) pager.setCurrentItem(p - 1, true)
@@ -566,17 +571,87 @@ class ViewerActivity : AppCompatActivity() {
     }
 
     // ------------------------------------------------------------------
+    // file details (premium sheet)
+    // ------------------------------------------------------------------
+
+    private fun showInfoSheet(item: Media.Item?) {
+        item ?: return
+        val sheet = BottomSheetDialog(this, R.style.Theme_TeleCloud)
+        val v = layoutInflater.inflate(R.layout.sheet_actions, null as ViewGroup?)
+        sheet.setContentView(v)
+        sheet.behavior.peekHeight = resources.displayMetrics.heightPixels / 2
+        sheet.show()
+
+        val icon = v.findViewById<ImageView>(R.id.actionHeadIcon)
+        icon.setImageResource(FileTypeIcons.iconFor(item.fileName()))
+        icon.setColorFilter(FileTypeIcons.tintFor(this, item.fileName()))
+        icon.background = FileTypeIcons.iconBackground(this, item.fileName())
+        v.findViewById<TextView>(R.id.actionHeadTitle).text = item.fileName() ?: "file"
+        v.findViewById<TextView>(R.id.actionHeadSub).text = FileTypeIcons.mimeOf(item)
+
+        val labelColor = ContextCompat.getColor(this, R.color.appTextSecondary)
+        fun infoRow(title: String, value: String): View {
+            val row = layoutInflater.inflate(R.layout.item_action_row, null)
+            row.findViewById<ImageView>(R.id.rowIcon).apply {
+                setImageResource(R.drawable.ic_info)
+                setColorFilter(labelColor)
+            }
+            row.findViewById<TextView>(R.id.rowTitle).text = title
+            row.findViewById<TextView>(R.id.rowValue).text = value
+            return row
+        }
+
+        val rowsBox = v.findViewById<LinearLayout>(R.id.actionRows)
+        rowsBox.addView(infoRow(getString(R.string.info_name), item.fileName() ?: "—"))
+        rowsBox.addView(infoRow(getString(R.string.info_type), FileTypeIcons.mimeOf(item)))
+        rowsBox.addView(infoRow(getString(R.string.info_size), Media.formatBytes(item.sizeBytes())))
+        val res = when {
+            item.photo != null -> item.photo.sizes.lastOrNull()?.let { "${it.width}×${it.height}" }
+            item.video != null -> "${item.video.width}×${item.video.height}"
+            item.animation != null -> "${item.animation.width}×${item.animation.height}"
+            else -> null
+        }
+        if (res != null) rowsBox.addView(infoRow(getString(R.string.info_res), res))
+        val dur = when {
+            item.video != null -> item.video.duration
+            item.animation != null -> item.animation.duration
+            item.audio != null -> item.audio.duration
+            item.voice != null -> item.voice.duration
+            else -> 0
+        }
+        if (dur > 0) rowsBox.addView(infoRow(getString(R.string.info_dur), Media.formatDuration(dur)))
+        rowsBox.addView(infoRow(getString(R.string.info_date), Media.formatDate(item.date)))
+
+        // quick open-with shortcut at the bottom
+        val openRow = layoutInflater.inflate(R.layout.item_action_row, null)
+        openRow.findViewById<ImageView>(R.id.rowIcon).apply {
+            setImageResource(R.drawable.ic_open_with)
+            setColorFilter(ContextCompat.getColor(this@ViewerActivity, R.color.primary))
+        }
+        openRow.findViewById<TextView>(R.id.rowTitle).text = getString(R.string.ctx_open_with)
+        openRow.setOnClickListener {
+            sheet.dismiss()
+            openWithCurrent()
+        }
+        rowsBox.addView(openRow)
+    }
+
+    // ------------------------------------------------------------------
     // adapter
     // ------------------------------------------------------------------
 
     inner class ViewerAdapter : RecyclerView.Adapter<ViewerAdapter.VH>() {
 
         inner class VH(v: View) : RecyclerView.ViewHolder(v) {
-            val image: ImageView = v.findViewById(R.id.fullImage)
+            val image: ZoomableImageView = v.findViewById(R.id.fullImage)
             val videoView: VideoView = v.findViewById(R.id.videoView)
             val videoControls: View = v.findViewById(R.id.videoControls)
             val videoSeek: SeekBar = v.findViewById(R.id.videoSeek)
+            val btnRewind: ImageButton = v.findViewById(R.id.btnRewind)
             val btnPlayPause: ImageButton = v.findViewById(R.id.btnPlayPause)
+            val btnForward: ImageButton = v.findViewById(R.id.btnForward)
+            val btnMute: ImageButton = v.findViewById(R.id.btnMute)
+            val btnSpeed: TextView = v.findViewById(R.id.btnSpeed)
             val btnVideoOpenWith: ImageButton = v.findViewById(R.id.btnVideoOpenWith)
             val timeText: TextView = v.findViewById(R.id.timeText)
             val audioCard: View = v.findViewById(R.id.audioCard)
@@ -622,6 +697,7 @@ class ViewerActivity : AppCompatActivity() {
 
             when {
                 item.isPhoto -> {
+                    holder.image.resetZoom()
                     if (path != null) {
                         holder.image.visibility = View.VISIBLE
                         Glide.with(this@ViewerActivity).load(File(path)).fitCenter()
@@ -646,6 +722,7 @@ class ViewerActivity : AppCompatActivity() {
                         // Smart default: landscape-ratio video plays FILL,
                         // portrait video plays FIT — until the user picks a mode.
                         if (!videoModeChosen) videoFill = mp.videoWidth > mp.videoHeight
+                        applyAudioPrefs(mp)
                         holder.videoView.start()
                         applyVideoScale(holder)
                         updateVideoUi(holder, item)
@@ -667,6 +744,32 @@ class ViewerActivity : AppCompatActivity() {
                         }
                     }
                     holder.btnVideoOpenWith.setOnClickListener { openWithCurrent() }
+                    holder.btnSpeed.text = speedLabel(videoSpeed)
+                    holder.btnRewind.setOnClickListener {
+                        val v = holder.videoView
+                        v.seekTo((v.currentPosition - 10000).coerceAtLeast(0))
+                    }
+                    holder.btnForward.setOnClickListener {
+                        val v = holder.videoView
+                        val d = v.duration
+                        if (d > 0) v.seekTo((v.currentPosition + 10000).coerceAtMost(d - 100))
+                    }
+                    holder.btnMute.setOnClickListener {
+                        videoMuted = !videoMuted
+                        holder.btnMute.setImageResource(
+                            if (videoMuted) R.drawable.ic_volume_off else R.drawable.ic_volume)
+                        currentVideo?.let { mp ->
+                            val vol = if (videoMuted) 0f else 1f
+                            mp.setVolume(vol, vol)
+                        }
+                    }
+                    holder.btnSpeed.setOnClickListener {
+                        videoSpeed = nextSpeed(videoSpeed)
+                        holder.btnSpeed.text = speedLabel(videoSpeed)
+                        currentVideo?.let { mp ->
+                            try { mp.playbackParams = mp.playbackParams.setSpeed(videoSpeed) } catch (_: Exception) {}
+                        }
+                    }
                     holder.videoSeek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                         override fun onProgressChanged(sb: SeekBar?, p: Int, fromUser: Boolean) {
                             if (fromUser && holder.videoView.duration > 0) {
@@ -714,6 +817,28 @@ class ViewerActivity : AppCompatActivity() {
                     uiHandler.postDelayed(this, 500)
                 }
             }, 500)
+        }
+
+        private fun speedLabel(s: Float): String = when (s) {
+            1.5f -> "1.5x"
+            2f -> "2x"
+            0.5f -> "0.5x"
+            else -> "1x"
+        }
+
+        private fun nextSpeed(s: Float): Float = when (s) {
+            1f -> 1.5f
+            1.5f -> 2f
+            2f -> 0.5f
+            else -> 1f
+        }
+
+        private fun applyAudioPrefs(mp: MediaPlayer) {
+            val vol = if (videoMuted) 0f else 1f
+            mp.setVolume(vol, vol)
+            if (videoSpeed != 1f) {
+                try { mp.playbackParams = mp.playbackParams.setSpeed(videoSpeed) } catch (_: Exception) {}
+            }
         }
 
         private fun setupAudio(holder: VH, item: Media.Item, path: String) {
