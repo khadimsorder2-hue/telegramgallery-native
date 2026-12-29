@@ -49,10 +49,17 @@ class ViewerActivity : AppCompatActivity() {
 
     // video display preferences (this session)
     private var videoFill = false          // false = Fit, true = Fill
+    private var videoModeChosen = false    // user explicitly picked Fit/Fill this session
     private var fullscreen = false         // hides the top bar
     private var rotationPref = 0           // 0 auto, 1 landscape, 2 portrait
     private var openWithPendingFileId = 0  // show open-with when this file lands
     private var openWithPendingName: String? = null
+
+    // live video scale switching (no restart when toggling Fit/Fill)
+    private var currentVideoHolder: ViewerAdapter.VH? = null
+    private var currentVideo: MediaPlayer? = null
+    private var currentVideoW = 0
+    private var currentVideoH = 0
 
     private val fileListener: (TdApi.File) -> Unit = { f -> onFileUpdate(f) }
 
@@ -111,6 +118,51 @@ class ViewerActivity : AppCompatActivity() {
         Td.removeFileListener(fileListener)
         mediaPlayer?.release()
         mediaPlayer = null
+        currentVideo = null
+        currentVideoHolder = null
+    }
+
+    /** Re-apply the video scale after a device rotation (configChanges keeps playback alive). */
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        currentVideoHolder?.let { h ->
+            h.videoView.post { applyVideoScale(h, animate = false) }
+        }
+    }
+
+    /**
+     * Fit / Fill scale applied to the video surface.
+     * VideoView measures itself aspect-fitted inside its parent, so the
+     * correct FILL factor is screen-size / fitted-view-size (uniform).
+     */
+    private fun applyVideoScale(holder: ViewerAdapter.VH, animate: Boolean = false) {
+        holder.videoView.post {
+            try {
+                val vw = holder.videoView.width.coerceAtLeast(1)   // aspect-fitted view size
+                val vh = holder.videoView.height.coerceAtLeast(1)
+                val parent = holder.itemView
+                val sw = parent.width.coerceAtLeast(1)
+                val sh = parent.height.coerceAtLeast(1)
+                if (videoFill) {
+                    val scale = maxOf(sw.toFloat() / vw, sh.toFloat() / vh)
+                    holder.videoView.pivotX = vw / 2f
+                    holder.videoView.pivotY = vh / 2f
+                    if (animate) {
+                        holder.videoView.animate().scaleX(scale).scaleY(scale).setDuration(180).start()
+                    } else {
+                        holder.videoView.scaleX = scale
+                        holder.videoView.scaleY = scale
+                    }
+                } else {
+                    if (animate) {
+                        holder.videoView.animate().scaleX(1f).scaleY(1f).setDuration(180).start()
+                    } else {
+                        holder.videoView.scaleX = 1f
+                        holder.videoView.scaleY = 1f
+                    }
+                }
+            } catch (_: Exception) {}
+        }
     }
 
     private fun loadItems() {
@@ -330,6 +382,15 @@ class ViewerActivity : AppCompatActivity() {
         }
     }
 
+    /** Share copies older than a day are removed to keep the cache tiny. */
+    private fun cleanShareDir() {
+        try {
+            val dir = File(cacheDir, "share")
+            val cutoff = System.currentTimeMillis() - 24L * 60 * 60 * 1000
+            dir.listFiles()?.forEach { if (it.lastModified() < cutoff) it.delete() }
+        } catch (_: Exception) {}
+    }
+
     private fun showOpenWithSheet(path: String, displayName: String?) {
         val mime = FileTypeIcons.mimeFor(displayName)
         val uri = shareableUri(path, displayName)
@@ -350,6 +411,7 @@ class ViewerActivity : AppCompatActivity() {
         val v = layoutInflater.inflate(R.layout.sheet_open_with, null as ViewGroup?)
         sheet.setContentView(v)
         sheet.behavior.peekHeight = resources.displayMetrics.heightPixels / 2 + 200
+        cleanShareDir()
         sheet.show()
 
         val icon = v.findViewById<ImageView>(R.id.owFileIcon)
@@ -477,8 +539,15 @@ class ViewerActivity : AppCompatActivity() {
         }
         refresh()
 
-        optFit.setOnClickListener { videoFill = false; refresh(); adapter.notifyDataSetChanged() }
-        optFill.setOnClickListener { videoFill = true; refresh(); adapter.notifyDataSetChanged() }
+        // Live scale switch: no playback restart, gentle animation.
+        optFit.setOnClickListener {
+            videoFill = false; videoModeChosen = true; refresh()
+            currentVideoHolder?.let { h -> applyVideoScale(h, animate = true) }
+        }
+        optFill.setOnClickListener {
+            videoFill = true; videoModeChosen = true; refresh()
+            currentVideoHolder?.let { h -> applyVideoScale(h, animate = true) }
+        }
         optFull.setOnCheckedChangeListener { _, isChecked ->
             fullscreen = isChecked
             topBar.visibility = if (fullscreen) View.GONE else View.VISIBLE
@@ -566,15 +635,19 @@ class ViewerActivity : AppCompatActivity() {
                 item.isVideo && path != null -> {
                     holder.videoView.visibility = View.VISIBLE
                     holder.videoControls.visibility = View.VISIBLE
+                    currentVideoHolder = holder
                     holder.videoView.setVideoPath(path)
                     holder.videoView.setOnPreparedListener { mp ->
                         mp.isLooping = false
                         mp.setAudioStreamType(AudioManager.STREAM_MUSIC)
-                        // landscape-ratio video: play FILL by default
-                        if (mp.videoWidth > mp.videoHeight && !videoFillSet) videoFill = true
-                        videoFillSet = true
+                        currentVideo = mp
+                        currentVideoW = mp.videoWidth
+                        currentVideoH = mp.videoHeight
+                        // Smart default: landscape-ratio video plays FILL,
+                        // portrait video plays FIT — until the user picks a mode.
+                        if (!videoModeChosen) videoFill = mp.videoWidth > mp.videoHeight
                         holder.videoView.start()
-                        applyVideoScale(holder, mp)
+                        applyVideoScale(holder)
                         updateVideoUi(holder, item)
                     }
                     holder.videoView.setOnErrorListener { _, _, _ ->
@@ -627,29 +700,6 @@ class ViewerActivity : AppCompatActivity() {
                     holder.image.setImageResource(R.color.viewerPlaceholder)
                     downloadFull(item)
                 }
-            }
-        }
-
-        /** Fit / Fill: scales the video surface to cover the whole screen. */
-        private fun applyVideoScale(holder: VH, mp: MediaPlayer) {
-            holder.videoView.post {
-                try {
-                    val vw = mp.videoWidth
-                    val vh = mp.videoHeight
-                    if (vw <= 0 || vh <= 0) return@post
-                    if (videoFill) {
-                        val cw = holder.videoView.width.coerceAtLeast(1)
-                        val ch = holder.videoView.height.coerceAtLeast(1)
-                        val scale = maxOf(cw.toFloat() / vw, ch.toFloat() / vh)
-                        holder.videoView.pivotX = holder.videoView.width / 2f
-                        holder.videoView.pivotY = holder.videoView.height / 2f
-                        holder.videoView.scaleX = scale
-                        holder.videoView.scaleY = scale
-                    } else {
-                        holder.videoView.scaleX = 1f
-                        holder.videoView.scaleY = 1f
-                    }
-                } catch (_: Exception) {}
             }
         }
 
@@ -707,7 +757,4 @@ class ViewerActivity : AppCompatActivity() {
             }
         }
     }
-
-    /** Tracks whether the user has explicitly chosen a scale mode. */
-    private var videoFillSet = false
 }

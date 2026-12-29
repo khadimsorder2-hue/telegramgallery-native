@@ -17,13 +17,21 @@ is no other server anywhere in this app.
 - **Images**: Glide for efficient cached rendering
 - **UI**: native Views only — zero WebView usage
 
-## Features (v2.0)
+## Features (v34.5)
 
 - Phone + code + cloud-password login
-- Saved Messages gallery: 3-column Google-Photos-style grid, 2dp gap
-- Thumbnail preview via TDLib thumbnail files (fast, low RAM)
-- Full-screen viewer with swipe paging (ViewPager2)
-- Photo/video upload via system picker, foreground-service progress
+- Saved Messages + cloud folders (private channels), category browser with
+  Google-Photos-style grid, album stacks (tap to expand), selection mode
+- Full-screen premium viewer: photos pinch-zoom, video Fit/Fill scale with
+  live switching, full-screen mode, rotation (auto/landscape/portrait),
+  landscape videos play Fill by default
+- Dedicated premium icons for every file type (PDF, ZIP, APK, DOC, XLS,
+  PPT, TXT, code, EXE, ISO, audio, video, images)
+- Open With for every file (online or local): premium bottom sheet listing
+  device apps that support the format (works on Android 11+ via `<queries>`)
+- Light / Dark theme (first item in the + menu, instant-apply in Settings)
+- Frosted-glass scrim behind the + speed dial (content blurs on API 31+)
+- Folder sync to Telegram (SAF), background uploads, upload queue
 - Downloads & uploads only talk to Telegram servers
 
 ## Data flow guarantee

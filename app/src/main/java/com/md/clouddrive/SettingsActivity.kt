@@ -424,7 +424,7 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun buildAbout() {
         header(getString(R.string.sec_about))
-        row(getString(R.string.version), null, value = "34.3") { _, _ -> }
+        row(getString(R.string.version), null, value = "34.5") { _, _ -> }
         row(getString(R.string.about_privacy), null) { _, _ ->
             AlertDialog.Builder(this)
                 .setTitle(R.string.about_privacy)

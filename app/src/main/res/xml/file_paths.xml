@@ -2,7 +2,8 @@
 <paths>
     <cache-path name="cache" path="."/>
     <files-path name="files" path="."/>
-    <!-- TDLib stores downloads in getDir("tdlib") => /data/data/<pkg>/app_tdlib -->
-    <files-path name="tdlib" path="app_tdlib/"/>
-    <files-path name="tdlib_files" path="app_tdlib/files/"/>
+    <!-- TDLib stores downloads under getDir("tdlib") => /data/data/<pkg>/app_tdlib/files.
+         That path is NOT under getFilesDir(), so files-path cannot cover it;
+         root-path (device root) is the reliable way to share those files. -->
+    <root-path name="app_root" path="."/>
 </paths>

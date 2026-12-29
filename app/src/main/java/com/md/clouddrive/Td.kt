@@ -21,7 +21,7 @@ object Td {
 
     const val API_ID = 36563185
     const val API_HASH = "91e8ee822735ddb3cd39486fabf42c9e"
-    const val APP_VERSION = "34.3"
+    const val APP_VERSION = "34.5"
     const val DEVICE_MODEL = "Android"
 
     @Volatile var client: Client? = null
