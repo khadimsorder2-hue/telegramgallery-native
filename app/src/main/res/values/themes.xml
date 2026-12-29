@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Light (day) base theme; dark overrides live in values-night/themes.xml -->
     <style name="Theme.TeleCloud" parent="Theme.Material3.DayNight.NoActionBar">
         <item name="colorPrimary">@color/primary</item>
         <item name="colorOnPrimary">@color/white</item>
@@ -8,12 +7,19 @@
         <item name="colorOnSecondary">@color/black</item>
         <item name="colorPrimaryContainer">@color/primary_light</item>
         <item name="colorOnPrimaryContainer">@color/primary_dark</item>
-        <item name="android:statusBarColor">@color/appBg</item>
-        <item name="android:navigationBarColor">@color/appBg</item>
-        <item name="android:windowBackground">@color/appBg</item>
-        <item name="android:textColorPrimary">@color/appTextPrimary</item>
-        <item name="android:textColorSecondary">@color/appTextSecondary</item>
-        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:statusBarColor">@color/app_bg</item>
+        <item name="android:navigationBarColor">@color/app_bg</item>
+        <item name="android:windowBackground">@color/app_bg</item>
+        <item name="android:textColorPrimary">@color/text_primary_dark</item>
+        <item name="android:textColorSecondary">@color/text_secondary_dark</item>
+        <item name="android:windowAnimationStyle">@style/WindowAnimation.TeleCloud</item>
+    </style>
+
+    <style name="WindowAnimation.TeleCloud" parent="@android:style/Animation.Activity">
+        <item name="android:activityOpenEnterAnimation">@anim/slide_in_right</item>
+        <item name="android:activityOpenExitAnimation">@anim/slide_out_left</item>
+        <item name="android:activityCloseEnterAnimation">@anim/slide_in_left</item>
+        <item name="android:activityCloseExitAnimation">@anim/slide_out_right</item>
     </style>
 
     <style name="Theme.TeleCloud.Light" parent="Theme.TeleCloud">
@@ -32,7 +38,6 @@
         <item name="android:windowBackground">@android:color/black</item>
         <item name="android:statusBarColor">@android:color/black</item>
         <item name="android:navigationBarColor">@android:color/black</item>
-        <item name="android:windowLightStatusBar">false</item>
     </style>
 
     <!-- Premium text styles -->
@@ -75,4 +80,17 @@
     <style name="LoginDot.Active">
         <item name="android:background">@drawable/dot_active</item>
     </style>
+
+    <style name="Theme.TeleCloud.BottomSheet" parent="Theme.Material3.DayNight.BottomSheetDialog">
+        <item name="bottomSheetStyle">@style/Widget.TeleCloud.BottomSheet</item>
+        <item name="android:windowIsFloating">false</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@color/sheet_nav_bg</item>
+    </style>
+
+    <style name="Widget.TeleCloud.BottomSheet" parent="Widget.Material3.BottomSheet.Modal">
+        <item name="android:background">@android:color/transparent</item>
+        <item name="backgroundTint">@android:color/transparent</item>
+    </style>
 </resources>
+

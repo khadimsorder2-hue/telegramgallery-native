@@ -1,0 +1,297 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="@drawable/bg_home_gradient">
+
+    <!-- Top Toolbar -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="56dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingStart="6dp"
+        android:paddingEnd="10dp"
+        android:background="@drawable/bg_toolbar_glass">
+
+        <ImageButton
+            android:id="@+id/peBack"
+            android:layout_width="42dp"
+            android:layout_height="42dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:src="@drawable/ic_back"
+            android:tint="@color/white"
+            android:contentDescription="@string/back" />
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="6dp"
+            android:text="@string/photo_editor_title"
+            android:textColor="@color/white"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+
+        <androidx.appcompat.widget.AppCompatButton
+            android:id="@+id/peSaveBtn"
+            android:layout_width="wrap_content"
+            android:layout_height="36dp"
+            android:minWidth="0dp"
+            android:paddingStart="14dp"
+            android:paddingEnd="14dp"
+            android:background="@drawable/bg_pill_button_primary"
+            android:textAllCaps="false"
+            android:text="@string/save"
+            android:textColor="@color/white"
+            android:textSize="12.5sp"
+            android:textStyle="bold"
+            android:stateListAnimator="@null" />
+    </LinearLayout>
+
+    <!-- Preview + Crop Container -->
+    <FrameLayout
+        android:id="@+id/peCanvasContainer"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:background="@color/bg_dark" />
+
+    <!-- Controls Panel -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:background="@drawable/bg_bottom_bar_glass"
+        android:padding="14dp">
+
+        <!-- Transform & Aspect Row -->
+        <HorizontalScrollView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:scrollbars="none">
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
+
+                <androidx.appcompat.widget.AppCompatButton
+                    android:id="@+id/peRotateLeft"
+                    android:layout_width="wrap_content"
+                    android:layout_height="36dp"
+                    android:background="@drawable/bg_chip"
+                    android:textAllCaps="false"
+                    android:text="↺ 90°"
+                    android:textColor="@color/white"
+                    android:textSize="12sp"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
+                    android:layout_marginEnd="8dp"
+                    android:stateListAnimator="@null" />
+
+                <androidx.appcompat.widget.AppCompatButton
+                    android:id="@+id/peRotateRight"
+                    android:layout_width="wrap_content"
+                    android:layout_height="36dp"
+                    android:background="@drawable/bg_chip"
+                    android:textAllCaps="false"
+                    android:text="↻ 90°"
+                    android:textColor="@color/white"
+                    android:textSize="12sp"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
+                    android:layout_marginEnd="8dp"
+                    android:stateListAnimator="@null" />
+
+                <androidx.appcompat.widget.AppCompatButton
+                    android:id="@+id/peFlipH"
+                    android:layout_width="wrap_content"
+                    android:layout_height="36dp"
+                    android:background="@drawable/bg_chip"
+                    android:textAllCaps="false"
+                    android:text="⇄ Flip"
+                    android:textColor="@color/white"
+                    android:textSize="12sp"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
+                    android:layout_marginEnd="8dp"
+                    android:stateListAnimator="@null" />
+
+                <androidx.appcompat.widget.AppCompatButton
+                    android:id="@+id/peAspectFree"
+                    android:layout_width="wrap_content"
+                    android:layout_height="36dp"
+                    android:background="@drawable/bg_chip"
+                    android:textAllCaps="false"
+                    android:text="Free"
+                    android:textColor="@color/primary"
+                    android:textSize="12sp"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
+                    android:layout_marginEnd="8dp"
+                    android:stateListAnimator="@null" />
+
+                <androidx.appcompat.widget.AppCompatButton
+                    android:id="@+id/peAspect11"
+                    android:layout_width="wrap_content"
+                    android:layout_height="36dp"
+                    android:background="@drawable/bg_chip"
+                    android:textAllCaps="false"
+                    android:text="1:1"
+                    android:textColor="@color/white"
+                    android:textSize="12sp"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
+                    android:layout_marginEnd="8dp"
+                    android:stateListAnimator="@null" />
+
+                <androidx.appcompat.widget.AppCompatButton
+                    android:id="@+id/peAspect43"
+                    android:layout_width="wrap_content"
+                    android:layout_height="36dp"
+                    android:background="@drawable/bg_chip"
+                    android:textAllCaps="false"
+                    android:text="4:3"
+                    android:textColor="@color/white"
+                    android:textSize="12sp"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
+                    android:layout_marginEnd="8dp"
+                    android:stateListAnimator="@null" />
+
+                <androidx.appcompat.widget.AppCompatButton
+                    android:id="@+id/peAspect169"
+                    android:layout_width="wrap_content"
+                    android:layout_height="36dp"
+                    android:background="@drawable/bg_chip"
+                    android:textAllCaps="false"
+                    android:text="16:9"
+                    android:textColor="@color/white"
+                    android:textSize="12sp"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
+                    android:stateListAnimator="@null" />
+            </LinearLayout>
+        </HorizontalScrollView>
+
+
+        <!-- Adjustments (Google Photos style) -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Adjust"
+            android:textSize="12sp"
+            android:textStyle="bold"
+            android:textColor="#94A3B8"
+            android:layout_marginTop="10dp"
+            android:layout_marginBottom="4dp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
+                <TextView android:layout_width="72dp" android:layout_height="wrap_content"
+                    android:text="Bright" android:textSize="12sp" android:textColor="#CCFFFFFF" />
+                <SeekBar android:id="@+id/peBrightSeek" android:layout_width="0dp" android:layout_height="wrap_content"
+                    android:layout_weight="1" android:max="200" android:progress="100"
+                    android:progressDrawable="@drawable/bg_seekbar_track"
+                    android:thumb="@drawable/bg_seekbar_thumb" android:splitTrack="false" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:layout_marginTop="4dp">
+                <TextView android:layout_width="72dp" android:layout_height="wrap_content"
+                    android:text="Contrast" android:textSize="12sp" android:textColor="#CCFFFFFF" />
+                <SeekBar android:id="@+id/peContrastSeek" android:layout_width="0dp" android:layout_height="wrap_content"
+                    android:layout_weight="1" android:max="200" android:progress="100"
+                    android:progressDrawable="@drawable/bg_seekbar_track"
+                    android:thumb="@drawable/bg_seekbar_thumb" android:splitTrack="false" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:layout_marginTop="4dp">
+                <TextView android:layout_width="72dp" android:layout_height="wrap_content"
+                    android:text="Saturate" android:textSize="12sp" android:textColor="#CCFFFFFF" />
+                <SeekBar android:id="@+id/peSatSeek" android:layout_width="0dp" android:layout_height="wrap_content"
+                    android:layout_weight="1" android:max="200" android:progress="100"
+                    android:progressDrawable="@drawable/bg_seekbar_track"
+                    android:thumb="@drawable/bg_seekbar_thumb" android:splitTrack="false" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- Filters -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Filters"
+            android:textSize="12sp"
+            android:textStyle="bold"
+            android:textColor="#94A3B8"
+            android:layout_marginTop="10dp"
+            android:layout_marginBottom="6dp" />
+
+        <HorizontalScrollView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:scrollbars="none">
+            <LinearLayout
+                android:id="@+id/peFilterRow"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+                <androidx.appcompat.widget.AppCompatButton android:id="@+id/peFilterNone" android:layout_width="wrap_content" android:layout_height="36dp" android:background="@drawable/bg_pill_button_primary" android:textAllCaps="false" android:text="Original" android:textColor="@color/white" android:textSize="12sp" android:paddingStart="12dp" android:paddingEnd="12dp" android:layout_marginEnd="8dp" android:stateListAnimator="@null" />
+                <androidx.appcompat.widget.AppCompatButton android:id="@+id/peFilterMono" android:layout_width="wrap_content" android:layout_height="36dp" android:background="@drawable/bg_chip" android:textAllCaps="false" android:text="Mono" android:textColor="@color/white" android:textSize="12sp" android:paddingStart="12dp" android:paddingEnd="12dp" android:layout_marginEnd="8dp" android:stateListAnimator="@null" />
+                <androidx.appcompat.widget.AppCompatButton android:id="@+id/peFilterSepia" android:layout_width="wrap_content" android:layout_height="36dp" android:background="@drawable/bg_chip" android:textAllCaps="false" android:text="Sepia" android:textColor="@color/white" android:textSize="12sp" android:paddingStart="12dp" android:paddingEnd="12dp" android:layout_marginEnd="8dp" android:stateListAnimator="@null" />
+                <androidx.appcompat.widget.AppCompatButton android:id="@+id/peFilterWarm" android:layout_width="wrap_content" android:layout_height="36dp" android:background="@drawable/bg_chip" android:textAllCaps="false" android:text="Warm" android:textColor="@color/white" android:textSize="12sp" android:paddingStart="12dp" android:paddingEnd="12dp" android:layout_marginEnd="8dp" android:stateListAnimator="@null" />
+                <androidx.appcompat.widget.AppCompatButton android:id="@+id/peFilterCool" android:layout_width="wrap_content" android:layout_height="36dp" android:background="@drawable/bg_chip" android:textAllCaps="false" android:text="Cool" android:textColor="@color/white" android:textSize="12sp" android:paddingStart="12dp" android:paddingEnd="12dp" android:layout_marginEnd="8dp" android:stateListAnimator="@null" />
+                <androidx.appcompat.widget.AppCompatButton android:id="@+id/peFilterVivid" android:layout_width="wrap_content" android:layout_height="36dp" android:background="@drawable/bg_chip" android:textAllCaps="false" android:text="Vivid" android:textColor="@color/white" android:textSize="12sp" android:paddingStart="12dp" android:paddingEnd="12dp" android:stateListAnimator="@null" />
+            </LinearLayout>
+        </HorizontalScrollView>
+
+        <!-- Quality & Compression Slider -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:layout_marginTop="12dp">
+
+            <TextView
+                android:id="@+id/peQualityLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Quality: 85%"
+                android:textColor="#CCFFFFFF"
+                android:textSize="12.5sp"
+                android:textStyle="bold" />
+
+            <SeekBar
+                android:id="@+id/peQualitySeek"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginStart="10dp"
+                android:max="60"
+                android:progress="45"
+                android:progressDrawable="@drawable/bg_seekbar_track"
+                android:thumb="@drawable/bg_seekbar_thumb"
+                android:splitTrack="false" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

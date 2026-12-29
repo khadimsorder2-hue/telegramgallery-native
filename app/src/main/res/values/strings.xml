@@ -12,6 +12,7 @@
     <string name="code_via_telegram">Code sent to your Telegram app.</string>
     <string name="enter_password">Cloud password (hint: %1$s)</string>
     <string name="please_wait">Please wait…</string>
+    <string name="connecting_telegram">Connecting to Telegram…</string>
     <string name="logging_out">Logging out…</string>
     <string name="login_step_phone">Sign in</string>
     <string name="login_step_phone_desc">Enter your Telegram phone number to continue</string>
@@ -24,12 +25,14 @@
 
     <!-- Home -->
     <string name="hello_name">Hi, %1$s</string>
-    <string name="status_ready">Everything synced with Telegram</string>
+    <string name="status_ready">Connected to Telegram Cloud</string>
+    <string name="status_loading">Syncing with Telegram…</string>
     <string name="saved_messages">Saved Messages</string>
-    <string name="items_count">%1$d items</string>
+    <string name="saved_subtitle">All your Telegram cloud files</string>
+    <string name="items_count">%1$d files</string>
     <string name="cloud_storage">Cloud storage</string>
     <string name="unlimited_hint">Unlimited storage • Telegram cloud</string>
-    <string name="cache_used">Cloud cache: %1$s on device</string>
+    <string name="cache_used">Local cache: %1$s</string>
     <string name="sync_on">SYNC ON</string>
     <string name="sync_off">SYNC OFF</string>
     <string name="loading">Loading…</string>
@@ -39,7 +42,12 @@
     <string name="cancel">Cancel</string>
     <string name="delete">Delete</string>
     <string name="download">Download</string>
+    <string name="share">Share</string>
+    <string name="info">Info</string>
     <string name="play">Play</string>
+    <string name="refresh">Refresh</string>
+    <string name="search_hint">Search files…</string>
+    <string name="toggle_layout">Switch grid / list</string>
 
     <!-- Categories -->
     <string name="cat_media">Media</string>
@@ -47,8 +55,8 @@
     <string name="cat_videos">Videos</string>
     <string name="cat_audio">Audio</string>
     <string name="cat_archive">Archives</string>
-    <string name="cat_docs">Docs &amp; others</string>
-    <string name="tab_all">All files</string>
+    <string name="cat_docs">Documents</string>
+    <string name="tab_all">All</string>
     <string name="albums">Albums</string>
 
     <!-- FAB speed dial -->
@@ -57,57 +65,80 @@
     <string name="action_sync_folder">Sync a folder</string>
     <string name="action_new_folder">New cloud folder</string>
 
-    <!-- Folders -->
+    <!-- Folders & Gallery -->
     <string name="new_cloud_folder">New cloud folder</string>
     <string name="folder_name_hint">Folder name</string>
     <string name="creating_folder">Creating folder…</string>
     <string name="folder_created">Folder created in your Telegram account</string>
-    <string name="delete_folder_q">Delete cloud folder “%1$s”?\nMessages stay in your Telegram account.</string>
+    <string name="delete_folder_q">Remove cloud folder “%1$s”?\nMessages stay in your Telegram account.</string>
     <string name="empty_folder">Nothing here yet.\nTap + to upload files.</string>
+    <string name="empty_search">No matching files found.</string>
     <string name="selected_count">%1$d selected</string>
+    <string name="select_all">All</string>
+    <string name="sort_by">Sort by</string>
+    <string name="sort_newest">Newest first</string>
+    <string name="sort_oldest">Oldest first</string>
+    <string name="sort_largest">Largest first</string>
+    <string name="sort_smallest">Smallest first</string>
+    <string name="sort_name">Name (A–Z)</string>
+    <string name="calendar_filter">Calendar &amp; upload counts</string>
+    <string name="calendar_all_dates">Show all dates</string>
+    <string name="calendar_summary">%1$d files across %2$d days</string>
+    <string name="calendar_no_files">No uploads in this month</string>
+    <string name="today">Today</string>
+    <string name="yesterday">Yesterday</string>
+    <string name="date_count_fmt">%1$s  •  %2$d</string>
+    <string name="batch_download_started">Downloading %1$d files…</string>
+    <string name="batch_download_done">Saved %1$d files to device</string>
+    <string name="batch_delete_q">Delete %1$d selected files from Telegram?</string>
 
-    <!-- Upload -->
-    <string name="upload_to">Upload</string>
-    <string name="choose_destination">Upload to</string>
-    <string name="files_selected">%1$d files selected</string>
-    <string name="start_upload">Start upload</string>
-    <string name="uploading">Uploading to Telegram…</string>
-    <string name="upload_progress">%1$d / %2$d • %3$s</string>
-    <string name="all_uploaded">All files uploaded ✓</string>
+    <!-- Upload & Live Telemetry -->
+    <string name="upload_to">Upload &amp; Sync</string>
+    <string name="choose_destination">Destination</string>
+    <string name="files_selected">%1$d files queued</string>
+    <string name="start_upload">Start Upload</string>
+    <string name="uploading">Uploading…</string>
+    <string name="upload_paused">Paused</string>
+    <string name="pause">Pause</string>
+    <string name="resume">Resume</string>
+    <string name="retry_failed">Retry failed</string>
+    <string name="upload_progress">%1$d / %2$d uploaded</string>
+    <string name="upload_live_banner">Uploading %1$d/%2$d • %3$s • %4$s left</string>
+    <string name="sync_live_banner">Syncing %1$d/%2$d • %3$s • %4$s left</string>
+    <string name="all_uploaded">All files uploaded</string>
     <string name="done_uploading">Done</string>
+    <string name="metric_uploaded">Uploaded</string>
+    <string name="metric_speed">Speed</string>
+    <string name="metric_eta">ETA</string>
 
-    <!-- Viewer -->
+    <!-- Viewer & ExoPlayer -->
     <string name="counter">%1$d / %2$d</string>
     <string name="photo">Photo</string>
     <string name="video">VIDEO</string>
     <string name="downloading">Downloading…</string>
-    <string name="downloading_pct">Downloading… %1$d%%</string>
-    <string name="open_file">Open file</string>
+    <string name="downloading_pct">Loading… %1$d%%</string>
+    <string name="streaming_ready">Streaming via Telegram</string>
+    <string name="open_file">Open with app</string>
     <string name="no_app_open">No app can open this file</string>
-    <string name="open_with">Open with</string>
-    <string name="ow_more">More…</string>
-    <string name="ow_none">No compatible app found</string>
-    <string name="ow_preparing">Preparing file for opening…</string>
-    <string name="scale">Display</string>
-    <string name="scale_fit">Fit</string>
-    <string name="scale_fill">Fill</string>
-    <string name="fullscreen">Full screen</string>
-    <string name="fullscreen_desc">Hide top bar while watching</string>
-    <string name="rotation">Rotation</string>
-    <string name="rot_auto">Auto</string>
-    <string name="rot_landscape">Landscape</string>
-    <string name="rot_portrait">Portrait</string>
-    <string name="n_files_fmt">%1$d files</string>
-    <string name="collapse">Collapse</string>
-    <string name="error_play">Can\'t play this video</string>
-    <string name="saved_to_downloads">Saved to Downloads</string>
+    <string name="saved_to_downloads">Saved to device storage</string>
+    <string name="downloading_to_save">Downloading file to save…</string>
+    <string name="loading_file">Loading full quality…</string>
+    <string name="download_failed">Could not load the file. Check internet &amp; try again</string>
+    <string name="powered_by">Powered by</string>
+    <string name="developer_name">MD KHADEMUL ISLAM</string>
+    <string name="splash_tagline">Your cloud. Your Telegram.</string>
     <string name="wait_download">Wait for the download to finish</string>
     <string name="delete_file_q">Delete “%1$s” from Telegram?</string>
+    <string name="player_locked">Screen locked</string>
+    <string name="player_unlocked">Unlocked</string>
+    <string name="file_info">File Details</string>
 
     <!-- Sync -->
     <string name="sync">Sync</string>
-    <string name="sync_toggle">Folder sync</string>
-    <string name="sync_toggle_desc">Keep device folders backed up to Telegram automatically</string>
+    <string name="sync_toggle">Folder auto-sync</string>
+    <string name="sync_toggle_desc">Back up device folders to Telegram automatically</string>
+    <string name="sync_now">Sync Now</string>
+    <string name="sync_started">Sync started…</string>
     <string name="sync_destination">Upload synced files to</string>
     <string name="sync_folder_added">Folder added to sync</string>
     <string name="sync_stopped">Sync stopped</string>
@@ -115,7 +146,7 @@
     <string name="no_sync_folders">No device folders synced yet</string>
     <string name="sync_to_fmt">→ %1$s • %2$d files</string>
     <string name="remove_sync_folder">Remove synced folder</string>
-    <string name="sync_done_title">TeleCloud sync</string>
+    <string name="sync_done_title">TeleCloud Sync</string>
     <string name="sync_done_text">%1$d new files uploaded to Telegram</string>
 
     <!-- Settings -->
@@ -133,7 +164,7 @@
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
     <string name="theme_amoled">AMOLED black</string>
-    <string name="grid_columns">Grid columns</string>
+    <string name="grid_columns">Gallery columns</string>
     <string name="animations">Animations</string>
     <string name="animations_desc">Smooth transitions and effects</string>
     <string name="haptics">Haptic feedback</string>
@@ -146,15 +177,13 @@
     <string name="hq_thumbs_desc">Sharper grid, slightly more data</string>
     <string name="auto_download">Auto-download on view</string>
     <string name="auto_download_desc">Fetch full quality when opening</string>
-    <string name="show_dates">Show dates</string>
-    <string name="show_dates_desc">Date labels inside the grid</string>
+    <string name="show_dates">Group by date</string>
+    <string name="show_dates_desc">Show date headers &amp; counts in gallery</string>
     <string name="confirm_delete">Confirm before delete</string>
     <string name="confirm_delete_desc">Ask every time a file is deleted</string>
     <string name="keep_screen_on">Keep screen on</string>
     <string name="keep_screen_on_desc">While viewing media</string>
-    <string name="sort_order">Sort order</string>
-    <string name="sort_newest">Newest first</string>
-    <string name="sort_oldest">Oldest first</string>
+    <string name="sort_order">Default sort order</string>
     <string name="album_group">Group photos into albums</string>
     <string name="album_group_desc">Send photos as grouped albums</string>
     <string name="compress_images">Compress images on upload</string>
@@ -197,54 +226,283 @@
     <string name="pick_media">Pick files</string>
     <string name="err_td">Telegram connection problem. Check your internet and try again.</string>
 
-    <!-- v34.6: app lock -->
-    <string name="lock_title">Unlock TeleCloud</string>
-    <string name="lock_subtitle">Confirm it is you to open your cloud</string>
-    <string name="lock_unlock">Unlock</string>
-    <string name="lock_no_biometric">No fingerprint or screen lock is set up — tap Unlock to continue</string>
-    <string name="app_lock_enabled_toast">App lock is on — TeleCloud will ask for your fingerprint</string>
-    <string name="app_lock_off_toast">App lock is off</string>
-    <string name="app_lock_unavailable">No biometric hardware or screen lock found on this device</string>
-    <!-- v34.6: search -->
-    <string name="search_files">Search files</string>
-    <string name="search_hint">Search this folder…</string>
-    <string name="search_none">No file matches “%1$s”</string>
-    <string name="clear">Clear</string>
-    <!-- v34.6: selection -->
-    <string name="select_all">Select all</string>
-    <string name="save_to_phone">Save to phone</string>
-    <string name="share">Share</string>
-    <string name="details">Details</string>
-    <string name="saved_n_fmt">%1$d files saved to Downloads</string>
-    <string name="preparing_share">Preparing files to share…</string>
-    <string name="share_ready_capped">Sharing first %1$d files (Telegram limits share lists)</string>
-    <string name="nothing_saved">Nothing to save yet — wait for downloads</string>
-    <string name="delete_selected_q">Delete %1$d selected files from Telegram?</string>
-    <string name="deleted_n_fmt">%1$d files deleted</string>
-    <!-- v34.6: context sheet -->
-    <string name="ctx_view">View</string>
-    <string name="ctx_open_with">Open with…</string>
-    <string name="ctx_details">Details</string>
-    <string name="ctx_save">Save to phone</string>
-    <string name="ctx_share">Share</string>
-    <string name="ctx_select">Select</string>
-    <string name="ctx_delete">Delete</string>
-    <!-- v34.6: info sheet -->
-    <string name="info_name">Name</string>
-    <string name="info_type">Type</string>
-    <string name="info_size">Size</string>
-    <string name="info_res">Resolution</string>
-    <string name="info_dur">Duration</string>
-    <string name="info_date">Uploaded</string>
-    <string name="info_album">Album</string>
-    <!-- v34.6: empty state -->
-    <string name="empty_title">Nothing here yet</string>
-    <string name="empty_sub">Files you upload to this folder will show up here</string>
-    <!-- v34.6: video controls -->
-    <string name="video_rewind_10">Back 10 seconds</string>
-    <string name="video_forward_10">Forward 10 seconds</string>
-    <string name="video_mute">Mute / unmute</string>
-    <string name="video_speed">Playback speed</string>
-    <!-- v34.6: misc -->
-    <string name="pull_refresh">Pull to refresh</string>
+    <!-- v4.5 Gallery Pro & UI/UX -->
+    <string name="cat_favorites">Favorites</string>
+    <string name="recently_saved">Recently Saved</string>
+    <string name="see_all">See all</string>
+    <string name="global_search_hint">Search all saved files…</string>
+    <string name="quick_upload">Upload</string>
+    <string name="quick_sync">Sync Now</string>
+    <string name="quick_folder">New Folder</string>
+    <string name="added_favorite">Added to Favorites</string>
+    <string name="removed_favorite">Removed from Favorites</string>
+    <string name="gallery_stats_fmt">%1$d files  •  %2$s  •  %3$d offline</string>
+    <string name="pinch_cols_toast">%1$d columns</string>
+    <string name="app_lock_title">Unlock TeleCloud</string>
+    <string name="app_lock_desc_prompt">Verify your identity to access your private cloud</string>
+    <string name="rotate_photo">Rotate</string>
+    <string name="fav_short">Favorite</string>
+    <!-- v5.0 Channel Import, Rename & Direct Download -->
+    <string name="action_import_channel">Import channel / group</string>
+    <string name="quick_import">Import</string>
+    <string name="import_channel_title">Import Channel or Group</string>
+    <string name="import_search_hint">Search joined channels &amp; groups…</string>
+    <string name="import_loading">Loading your Telegram chats…</string>
+    <string name="import_empty">No joined channels or groups found</string>
+    <string name="import_rename_title">Name this folder</string>
+    <string name="import_added">Added to TeleCloud folders</string>
+    <string name="folder_renamed">Folder renamed</string>
+    <string name="folder_removed">Removed from TeleCloud</string>
+    <string name="rename_folder">Rename folder</string>
+    <string name="remove_from_home">Remove from TeleCloud</string>
+    <string name="leave_and_delete">Leave &amp; delete channel</string>
+    <string name="upload_to_folder">Upload files here</string>
+    <string name="save_to_device">Save to Device</string>
+    <string name="copy_caption">Copy Caption</string>
+    <string name="copied">Copied</string>
+    <string name="restricted_badge">Restricted</string>
+    <string name="already_added">Added</string>
+    <!-- v5.5 CloudStream-grade Player & Gallery Polish -->
+    <string name="cat_offline">Offline</string>
+    <string name="pip_mode">Picture-in-Picture</string>
+    <string name="speed_boost_2x">2.0x »</string>
+    <!-- v6.0 Login & Settings UI/UX Upgrade -->
+    <string name="login_change_phone">Use a different number</string>
+    <string name="login_step_label_1">Step 1 of 3  •  Phone</string>
+    <string name="login_step_label_2">Step 2 of 3  •  Verification</string>
+    <string name="login_step_label_3">Step 3 of 3  •  2FA Security</string>
+    <string name="settings_search_hint">Search settings…</string>
+    <string name="account_connected">Telegram Cloud Connected</string>
+    <!-- v6.5 Upload & Sync Pro -->
+    <string name="clear_done">Clear Done</string>
+    <string name="add_more_files">+ Add files</string>
+    <string name="upload_original_quality">Original quality (send as file)</string>
+    <string name="upload_original_quality_desc">Keep full resolution with zero Telegram compression</string>
+    <string name="upload_caption_hint">Optional caption or #tag…</string>
+    <string name="empty_queue_title">No active uploads</string>
+    <string name="empty_queue_desc">Pick photos, videos, or documents to upload to your Telegram cloud</string>
+    <!-- v7.0 CloudStream Player, ZIP Viewer, Channel Photos & Live Notifications -->
+    <string name="playback_speed">Playback speed</string>
+    <string name="open_zip_in_app">Open in ZIP Viewer</string>
+    <string name="zip_extract_all">Extract All</string>
+    <string name="zip_search_hint">Search files inside ZIP…</string>
+    <string name="zip_password_title">Password-protected ZIP</string>
+    <string name="zip_password_hint">Enter archive password</string>
+    <string name="zip_extracted_to">Extracted to %1$s</string>
+    <!-- v8.0 Flagship Suite -->
+    <string name="share_to_telecloud">Upload to TeleCloud</string>
+    <string name="open_pdf_in_app">Open in PDF Viewer</string>
+    <string name="open_text_in_app">View Text in App</string>
+    <string name="pdf_go_page">Go to Page</string>
+    <string name="tracks_title">Audio &amp; Subtitles</string>
+    <string name="no_extra_tracks">No selectable audio or subtitle tracks</string>
+    <string name="forward_to_folder">Forward / Copy to Folder</string>
+    <string name="no_other_folders">Create or import another folder first</string>
+    <string name="forwarded_done">Copied to %1$s</string>
+    <string name="global_search_title">Global Search</string>
+    <string name="dup_upload_title">Duplicate files detected</string>
+    <string name="dup_upload_msg">%1$d selected file(s) were already uploaded to this folder.</string>
+    <string name="dup_skip">Skip duplicates</string>
+    <string name="dup_upload_anyway">Upload anyway</string>
+    <string name="dup_all_skipped">All selected files were already uploaded</string>
+    <string name="smart_cache_manager">Smart Cache Manager</string>
+    <string name="clear_selected">Clear Selected</string>
+    <!-- v9.0 Power-User Suite -->
+    <string name="edit_caption">Edit Caption</string>
+    <string name="caption_updated">Caption updated on Telegram</string>
+    <string name="open_external_player">External</string>
+    <string name="external_needs_cache">Download or cache video first to open externally</string>
+    <string name="vault_lock_action">Lock in Private Vault</string>
+    <string name="vault_unlock_action">Unlock from Private Vault</string>
+    <string name="vault_locked_sub">Private Vault · Tap to unlock</string>
+    <string name="vault_unlock_prompt">Verify identity to open Private Vault folder</string>
+    <string name="vault_locked_toast">Folder moved to Private Vault</string>
+    <string name="vault_unlocked_toast">Folder removed from Private Vault</string>
+    <string name="cat_large_files">&gt; 50 MB</string>
+    <string name="backup_restore_config">Backup &amp; Restore Config</string>
+    <string name="backup_restore_desc">Save or restore folders, vault locks &amp; preferences</string>
+    <string name="backup_to_saved">Backup to Saved Messages</string>
+    <string name="backup_to_downloads">Export JSON to Downloads</string>
+    <string name="restore_from_json">Restore from JSON file</string>
+    <string name="backup_saved_ok">Backup sent to Saved Messages</string>
+    <string name="config_restored">Settings &amp; folders restored</string>
+    <!-- v10.0 Universal Viewer, Country Code & Auto-Upload Watcher -->
+    <string name="select_country_code">Select Country Code</string>
+    <string name="search_country_hint">Search country or code…</string>
+    <string name="phone_local_hint">Phone number (e.g. 17XXXXXXXX)</string>
+    <string name="open_doc_in_app">View Document in App</string>
+    <string name="open_archive_in_app">Open Archive in App</string>
+    <string name="open_apk_in_app">Inspect APK in App</string>
+    <string name="open_in_app_universal">Preview in App</string>
+    <string name="auto_upload_on">Auto-Upload ON</string>
+    <string name="auto_upload_paused">Paused</string>
+    <!-- v11.0 Multi-Account, Trash, 2GB+ Split/Join, Music Queue, Photo Editor & QR Login -->
+    <string name="login_with_qr">Login with QR Code</string>
+    <string name="qr_scan_instructions">Open Telegram on your phone → Settings → Devices → Link Desktop Device</string>
+    <string name="switch_account_title">Switch / Add Telegram Account</string>
+    <string name="switch_account_desc">Use multiple Telegram accounts with separate sessions</string>
+    <string name="add_telegram_account">Add Another Telegram Account</string>
+    <string name="recycle_bin_title">Recycle Bin (Trash)</string>
+    <string name="recycle_bin_desc">Deleted items kept for 30 days before permanent purge</string>
+    <string name="move_to_trash">Move to Trash</string>
+    <string name="moved_to_trash">Moved to Recycle Bin</string>
+    <string name="delete_permanently">Delete Permanently</string>
+    <string name="restore_from_trash">Restore</string>
+    <string name="restored_from_trash">Restored to Saved Messages</string>
+    <string name="merge_split_title">Merge 2GB+ Split File</string>
+    <string name="merge_split_msg">Join %2$d split part(s) back into %1$s in Downloads/TeleCloud?</string>
+    <string name="merge_now">Download &amp; Merge</string>
+    <string name="photo_editor_title">Quick Photo Editor</string>
+    <string name="edit_photo">Edit Photo</string>
+    <string name="photo_save_downloads">Save to Downloads/TeleCloud</string>
+    <string name="photo_save_upload">Save &amp; Upload to Folder</string>
+    <string name="save">Save</string>
+    <!-- v12.0 Auto-ZIP with Custom Name & PIN + On-Device AI People & Smart Gallery -->
+    <string name="upload_zip_bundle">Auto-ZIP &amp; Secure Before Upload</string>
+    <string name="upload_zip_bundle_desc">Bundle selected files into 1 ZIP with custom name &amp; optional AES-256 PIN</string>
+    <string name="upload_zip_name_hint">ZIP file name (e.g. MyBackup)</string>
+    <string name="upload_zip_pin_hint">Optional PIN / Password (leave blank for no lock)</string>
+    <string name="zipping_files">Creating ZIP archive…</string>
+    <string name="ai_gallery_banner">✨ AI Gallery · People, OCR &amp; Smart Albums</string>
+    <string name="ai_gallery_open">Open ›</string>
+    <string name="ai_gallery_title">AI Smart Gallery</string>
+    <string name="ai_gallery_sub">100% on-device People, Labels &amp; OCR</string>
+    <string name="ai_scan_now">Scan</string>
+    <string name="ai_search_hint">Search people, objects, or text inside photos…</string>
+    <string name="ai_people_header">PEOPLE &amp; FACES (LONG-PRESS TO NAME)</string>
+    <string name="ai_collecting_photos">Collecting cached photos…</string>
+    <string name="ai_scanning_fmt">Scanning %1$d / %2$d photos…</string>
+    <string name="ai_stats_fmt">%1$d indexed photos · %2$d people found</string>
+    <string name="ai_rename_person">Name This Person</string>
+    <string name="ai_empty_msg">No matching photos yet. Open a few photos in your folders and tap Scan to index People, Smart Categories &amp; OCR text.</string>
+    <string name="photo_ai_tools">Photo Tools &amp; AI</string>
+    <string name="ocr_extract_text">Copy Text from Photo (OCR)</string>
+    <string name="ocr_scanning">Reading text from photo…</string>
+    <string name="ocr_no_text">No readable text detected in this photo</string>
+    <string name="copy_text">Copy Text</string>
+    <string name="copied_clipboard">Copied to clipboard</string>
+    <!-- v13.0 Sync Folder Stats, Clean Player Grid, QR Scanner & Account Safety Shield -->
+    <string name="safety_shield_title">🛡️ Account Safety Shield</string>
+    <string name="player_options_title">Player Options</string>
+    <string name="scan_qr_photo">Scan QR / Barcode in Photo</string>
+    <string name="scan_qr_scanning">Scanning QR &amp; barcodes…</string>
+    <string name="scan_qr_none">No QR code or barcode found in this photo</string>
+    <!-- v14.0 Folder Rename, Custom Icon/Color & Deep UI/UX Polish -->
+    <string name="customize_folder_action">Rename &amp; Change Icon</string>
+    <string name="choose_folder_icon">Choose Folder Icon</string>
+    <string name="choose_folder_color">Accent Color</string>
+    <string name="pick_custom_icon_photo">Photo Icon</string>
+    <string name="folder_updated">Folder updated</string>
+    <!-- v15.0 strings -->
+    <string name="quick_scan_pdf">📄 Scan PDF</string>
+    <string name="quick_offline_hub">📥 Offline Hub</string>
+    <string name="folder_pin_action">📌 Pin to Top</string>
+    <string name="folder_unpin_action">📌 Unpin Folder</string>
+    <string name="folder_move_up">⬆️ Move Up</string>
+    <string name="folder_move_down">⬇️ Move Down</string>
+    <string name="folder_pinned_toast">Folder pinned to top</string>
+    <string name="folder_unpinned_toast">Folder unpinned</string>
+    <string name="trim_download_first">Download or finish caching video first to trim</string>
+    <string name="shortcut_upload">Upload Files</string>
+    <string name="shortcut_scan_pdf">Scan to PDF</string>
+    <string name="shortcut_ai_gallery">AI Smart Gallery</string>
+    <string name="shortcut_offline_hub">Offline Hub</string>
+    <string name="create">Create</string>
+    <string name="export_pdf">Export PDF</string>
+    <string name="video_trimmer_title">Video Trimmer</string>
+    <string name="trim_export">Trim &amp; Export</string>
+    <string name="doc_scanner_title">Document Scanner</string>
+    <string name="doc_scanner_name_hint">PDF name (e.g. Receipt_Scan)</string>
+    <string name="doc_scanner_magic_filter">✨ Enhance B&amp;W / Magic Contrast</string>
+    <string name="doc_scanner_empty">Tap Camera or Gallery below to add pages</string>
+    <string name="doc_scanner_camera">📷 Camera</string>
+    <string name="doc_scanner_gallery">🖼️ Gallery</string>
+    <string name="offline_hub_title">Offline &amp; Downloads</string>
+    <string name="offline_hub_sub">Cached files available offline</string>
+    <string name="offline_hub_empty">No offline cached files yet</string>
+    <string name="offline_hub_empty_hint">Open or download files from Gallery — they will appear here for offline access</string>
+    <string name="offline_hub_files_count">%1$d offline files</string>
+    <string name="offline_hub_storage_fmt">%1$s on device</string>
+    <string name="whats_new_title">TeleCloud v31.0 — Ultimate Final Edition</string>
+    <string name="whats_new_body">• Remote URL → Cloud: Fetch direct file links straight into any Telegram Cloud folder
+• Local Recycle Bin: 30-day safe delete &amp; 1-tap restore
+• Pro Local Viewer: Brightness/Volume/±10s/2x Speed Gestures, Fit/Zoom/Fill, Frame Snapshot, Auto-Resume, 90° Rotate, Slideshow &amp; Max Brightness
+• 1-Tap No-EXIF Privacy Share (Online &amp; Local) + PDF Night/Sepia Reading Mode
+• Pinch-to-Zoom 2–5 Grid Columns &amp; API 26–34 Haptic Hierarchy</string>
+    <string name="got_it">Got it</string>
+    <!-- v16.0 Floating Nav & Menu -->
+    <string name="nav_home">Home</string>
+    <string name="nav_recent">Recent</string>
+    <string name="nav_gallery">Gallery</string>
+    <string name="nav_menu">Menu</string>
+    <string name="menu_features_title">Tools &amp; Cloud Features</string>
+    <string name="action_upload">Upload Files</string>
+    <string name="restored_toast">Restored from Trash</string>
+    <string name="moved_to_trash_toast">Moved to Trash</string>
+    <string name="channel_imported">Imported %s</string>
+
+    <!-- v23.0 Polish & Features -->
+    <string name="nav_storage">Storage</string>
+    <string name="storage_hub_title">Live Storage &amp; Summary</string>
+    <string name="storage_live_pill_idle">All synced • Cloud ready</string>
+    <string name="storage_live_pill_busy">Transferring live…</string>
+    <string name="storage_cloud_files">Cloud Files</string>
+    <string name="storage_local_cache">Local Cache</string>
+    <string name="storage_offline_saved">Offline Saved</string>
+    <string name="storage_breakdown_title">Cloud &amp; Cache Breakdown</string>
+    <string name="storage_clean_cache">Smart Cache Clean</string>
+    <string name="storage_open_offline">Open Offline Hub</string>
+    <string name="storage_open_duplicates">Duplicate Finder</string>
+    <string name="storage_open_queue">Upload Queue</string>
+    <string name="greeting_morning">Good morning, %1$s</string>
+    <string name="greeting_afternoon">Good afternoon, %1$s</string>
+    <string name="greeting_evening">Good evening, %1$s</string>
+    <string name="move_to_folder">Move to Folder</string>
+    <string name="moved_done">Moved to %1$s</string>
+    <string name="slideshow_start">Photo Slideshow</string>
+    <string name="slideshow_stop">Stop Slideshow</string>
+    <string name="capture_frame">Capture Video Frame</string>
+    <string name="frame_saved">Frame saved to Pictures/TeleCloud</string>
+    <string name="frame_failed">Could not capture video frame</string>
+    <string name="scroll_to_top">Top</string>
+    <string name="offline_search_hint">Search offline files…</string>
+    <string name="offline_sort">Sort</string>
+    <string name="upload_open_folder">Open Folder</string>
+
+    <!-- v29.0 Local Storage File Manager -->
+    <string name="local_storage_home">Local</string>
+    <string name="local_storage_title">Local Storage</string>
+    <string name="local_storage_scanning">Scanning storage…</string>
+    <string name="local_search_hint">Search local files…</string>
+    <string name="local_grid_columns">Grid columns</string>
+    <string name="local_select_mode">Select files</string>
+    <string name="local_more_options">More options</string>
+    <string name="local_parent_folder">Parent folder</string>
+    <string name="local_empty_folder">This folder is empty.</string>
+    <string name="local_perm_title">Full Storage Access</string>
+    <string name="local_perm_desc">Allow All Files Access to browse every folder, PDF, APK &amp; archive</string>
+    <string name="local_perm_grant">Allow</string>
+    <string name="upload_to_cloud">Upload to Cloud</string>
+    <string name="local_upload_again">Uploaded • Upload Again</string>
+    <string name="local_uploaded_badge">Uploaded</string>
+    <string name="local_queued_badge">Queued…</string>
+    <string name="local_uploaded_to_folder">Already uploaded to %1$s</string>
+    <string name="local_pick_cloud_folder_title">Choose Cloud Folder</string>
+    <string name="local_upload_original_quality">Original Quality (Document)</string>
+    <string name="local_upload_original_sub">Keep uncompressed original resolution &amp; metadata</string>
+    <string name="local_create_and_upload">Create New Cloud Folder</string>
+    <string name="local_upload_started_one">Uploading to %1$s…</string>
+    <string name="local_upload_started_many">Uploading %1$d files to %2$s…</string>
+
+    <!-- v30.0 Power Edition -->
+    <string name="analyzer_title">Storage Analyzer</string>
+    <string name="analyzer_scanning">Analyzing local storage…</string>
+    <string name="wifi_share_title">Wi-Fi File Share</string>
+    <string name="wifi_share_sub">Wireless PC &amp; Browser Transfer</string>
+    <string name="wifi_share_stopped">Server Stopped</string>
+    <string name="wifi_share_running">Server Live on Wi-Fi</string>
+    <string name="wifi_share_hint">Open the URL on any PC, Mac, or phone browser connected to the same Wi-Fi network, or scan the QR code.</string>
+    <string name="wifi_share_start">Start Wi-Fi Server</string>
+    <string name="wifi_share_stop">Stop Server</string>
+    <string name="editor_save">Save</string>
 </resources>

@@ -1,309 +1,635 @@
 package com.md.clouddrive
 
+import android.content.ContentValues
 import android.content.Intent
 import android.graphics.Color
-import android.net.Uri
+import android.graphics.Typeface
+import android.os.Build
 import android.os.Bundle
+import android.os.Environment
+import android.provider.MediaStore
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.*
 import android.widget.*
-import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
-import androidx.core.content.FileProvider
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import com.bumptech.glide.Glide
 import com.bumptech.glide.load.engine.DiskCacheStrategy
-import com.google.android.material.bottomsheet.BottomSheetDialog
 import org.drinkless.tdlib.TdApi
 import java.io.File
+import java.io.FileOutputStream
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Premium folder browser: category chips at the top
- * (All / Media / Albums / Photos / Videos / Audio / Archive / Docs)
- * + Google-Photos-style grid with selection, album stacking with
- * tap-to-expand, inline download progress and premium file type tiles.
- *
- * v34.6 adds: search, selection action bar (save/share/delete/all),
- * long-press context sheet, file details sheet, pull-to-refresh and
- * oldest-first sorting.
+ * Flagship Native Android Gallery UI (v4.5):
+ * - Pinch-to-Zoom live grid density (2..5 columns) + quick column switcher
+ * - Right-edge Fast Scroller with floating Date Pill Bubble
+ * - Favorites tab & Starred badges + Offline-cached green dots + File extension & GIF pills
+ * - Date-grouped gallery with tap-date-header multi-select + Monthly Calendar upload-count filter
+ * - Live Gallery Stats bar (count, total size, offline count) + Batch Star/Download/Delete
  */
 class FolderTabsActivity : AppCompatActivity() {
 
     companion object {
         const val PAGE = 60
-        // extra keys
         const val X_CHAT = "chatId"
         const val X_TITLE = "title"
         const val X_CATEGORY = "category"
-        const val SHARE_CAP = 20
+        const val X_QUERY = "query"
+        const val X_FAV_ONLY = "favoritesOnly"
+        const val X_GLOBAL_SEARCH = "globalSearch"
+        const val X_TRASH_MODE = "trash_mode"
+    }
+
+    sealed class GalleryRow {
+        data class DateHeader(val label: String, val dayKey: String, val count: Int) : GalleryRow()
+        data class AlbumHeader(val albumId: Long, val count: Int, val dateLabel: String) : GalleryRow()
+        data class MediaCell(val item: Media.Item, val albumIndex: Int = 0, val albumTotal: Int = 0) : GalleryRow()
     }
 
     private var chatId = 0L
+    private var isSaved = false
     private var title_ = ""
-    private var category: Media.Category? = null
-    private var currentTab: Media.Category? = null   // null = ALL (any file)
+    private var currentTab: Media.Category? = null // null = ALL files
+    private var favoritesMode = false
+    private var offlineMode = false
+    private var largeFilesMode = false
+    private var globalSearchMode = false
+    private var trashMode = false
+    private var miniPlayerBar: View? = null
+    private var miniTrackTitle: TextView? = null
+    private var miniPlayPauseBtn: ImageButton? = null
+    private var miniShuffleBtn: TextView? = null
+    private var miniRepeatBtn: TextView? = null
+    private val musicListener: (MusicQueueManager.State) -> Unit = { st ->
+        miniPlayerBar?.visibility = if (st.active) View.VISIBLE else View.GONE
+        miniTrackTitle?.text = "${st.trackTitle} (${st.trackIndex + 1}/${st.queueSize})"
+        miniPlayPauseBtn?.setImageResource(if (st.playing) R.drawable.ic_pause else R.drawable.ic_play)
+        miniShuffleBtn?.alpha = if (st.shuffle) 1f else 0.4f
+        miniRepeatBtn?.text = when (st.repeatMode) {
+            MusicQueueManager.REPEAT_ONE -> "🔂"
+            MusicQueueManager.REPEAT_ALL -> "🔁"
+            else -> "➡️"
+        }
+    }
+    private val itemChatByMsgId = ConcurrentHashMap<Long, Long>()
+    private var currentCols = 3
+    private var lastPinchAt = 0L
 
-    private lateinit var adapter: MediaAdapter
+    private lateinit var recycler: RecyclerView
+    private lateinit var refreshLayout: SwipeRefreshLayout
+    private lateinit var fastScroller: GalleryFastScroller
+    private lateinit var adapter: GalleryAdapter
     private lateinit var lm: GridLayoutManager
-    private val items = mutableListOf<Media.Item>()          // flat, anti-chronological
-    private val displayItems = mutableListOf<Media.Item>()   // sorted + filtered view
-    private val rows = mutableListOf<Row>()                  // display rows (stacks expanded/collapsed)
-    private val expandedAlbums = HashSet<Long>()
-    private val recoveredAlbums = HashSet<Long>()
+
+    private val rawItems = mutableListOf<Media.Item>()
+    private val displayRows = mutableListOf<GalleryRow>()
+    private val filteredMediaList = mutableListOf<Media.Item>()
+
+    private var cursorMsgId = 0L
     private var loading = false
     private var endReached = false
-    private val thumbCache = ConcurrentHashMap<Long, String>()
-    private val downloadProgress = ConcurrentHashMap<Int, Int>() // fileId -> percent
+    private var loadGeneration = 0
 
-    // search
-    private var searchQuery: String? = null
+    // Sort & Filters
+    private var sortMode = 0 // 0 newest, 1 oldest, 2 largest, 3 smallest, 4 name
+    private var selectedDayKey: String? = null
+    private var activeTagFilter: String? = null
+    private var dragSelectActive = false
+    private var lastDragSelectPos = -1
+    private var activeSubFolder: String? = null
+    private var searchQuery: String = ""
 
-    // selection mode
+    // Live thumbnail cache keyed by TDLib fileId
+    private val thumbPathByFileId = ConcurrentHashMap<Int, String>()
+    private val requestedThumbs = ConcurrentHashMap.newKeySet<Int>()
+
+    // Multi-selection & in-place album expansion
     private var selectionMode = false
+    private val albumSizeMap = HashMap<Long, Int>()
+    private val expandedAlbumIds = HashSet<Long>()
     private val selected = HashSet<Long>()
 
-    // pending background jobs: save / share / open-with
-    private val pendingSaves = ConcurrentHashMap<Int, String>()     // fileId -> name
-    private val pendingShares = ConcurrentHashMap<Int, PendingShare>() // fileId -> batch
-    private var pendingOpenWithFileId = 0
-    private var pendingOpenWithName: String? = null
-
-    inner class PendingShare {
-        val files = mutableListOf<Pair<String, String>>() // (path, name) when ready
-        val waiting = ConcurrentHashMap.newKeySet<Int>()   // fileIds still downloading
-    }
-
-    private val fileListener: (TdApi.File) -> Unit = { f -> onFileUpdate(f) }
-
     private lateinit var chipRow: LinearLayout
+    private lateinit var galleryStatsBar: TextView
     private lateinit var loadingView: View
-    private lateinit var emptyView: View
-    private lateinit var emptyTitle: TextView
+    private lateinit var emptyView: TextView
+    private lateinit var emptyContainer: View
+    private lateinit var folderSub: TextView
     private lateinit var searchBar: View
     private lateinit var searchInput: EditText
+    private lateinit var activeDateFilterBar: View
+    private lateinit var activeDateFilterText: TextView
     private lateinit var selectionBar: View
-    private lateinit var selCount: TextView
-    private lateinit var swipeRefresh: androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+    private lateinit var selCountText: TextView
 
-    /** Display row: plain media tile, premium file tile, or album stack. */
-    sealed class Row {
-        data class Cell(val item: Media.Item, val collapseFor: Long?) : Row()
-        data class Doc(val item: Media.Item, val collapseFor: Long?) : Row()
-        data class Stack(val members: List<Media.Item>) : Row()
+    private val fileListener: (TdApi.File) -> Unit = { f ->
+        if (f.local != null && f.local.isDownloadingCompleted && !f.local.path.isNullOrEmpty()) {
+            thumbPathByFileId[f.id] = f.local.path
+            runOnUiThread { if (!isFinishing && !isDestroyed) refreshVisibleThumb(f.id) }
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        SecurityHelper.applyScreenSecurity(this)
         setContentView(R.layout.activity_folder_tabs)
-        window.statusBarColor = Color.TRANSPARENT
+        window.statusBarColor = Color.parseColor("#0B121B")
+        window.navigationBarColor = Color.parseColor("#070B12")
 
         chatId = intent.getLongExtra(X_CHAT, 0L)
-        title_ = intent.getStringExtra(X_TITLE) ?: ""
-        category = try {
+        isSaved = intent.getBooleanExtra("isSaved", chatId == 0L || Td.isMyChat(chatId))
+        title_ = intent.getStringExtra(X_TITLE) ?: getString(R.string.saved_messages)
+        favoritesMode = intent.getBooleanExtra(X_FAV_ONLY, false)
+        globalSearchMode = intent.getBooleanExtra(X_GLOBAL_SEARCH, false)
+        trashMode = intent.getBooleanExtra(X_TRASH_MODE, false)
+        miniPlayerBar = findViewById(R.id.miniPlayerBar)
+        miniTrackTitle = findViewById(R.id.miniTrackTitle)
+        miniPlayPauseBtn = findViewById(R.id.miniPlayPauseBtn)
+        miniShuffleBtn = findViewById(R.id.miniShuffleBtn)
+        miniRepeatBtn = findViewById(R.id.miniRepeatBtn)
+        findViewById<View>(R.id.miniPrevBtn)?.setOnClickListener { MusicQueueManager.prev() }
+        miniPlayPauseBtn?.setOnClickListener { MusicQueueManager.togglePlayPause() }
+        findViewById<View>(R.id.miniNextBtn)?.setOnClickListener { MusicQueueManager.next() }
+        miniShuffleBtn?.setOnClickListener { MusicQueueManager.toggleShuffle() }
+        miniRepeatBtn?.setOnClickListener { MusicQueueManager.cycleRepeat() }
+        findViewById<View>(R.id.miniCloseBtn)?.setOnClickListener { MusicQueueManager.stop() }
+        MusicQueueManager.addListener(musicListener)
+        currentTab = if (favoritesMode) null else try {
             Media.Category.valueOf(intent.getStringExtra(X_CATEGORY) ?: "")
         } catch (_: Exception) { null }
-        currentTab = category
+        sortMode = Prefs.sortOrder(this)
+        currentCols = Prefs.grid(this).coerceIn(2, 5)
+
+        val initialQuery = intent.getStringExtra(X_QUERY)?.trim() ?: ""
 
         findViewById<TextView>(R.id.folderTitle).text = title_
-        findViewById<ImageButton>(R.id.backBtn).setOnClickListener { finish() }
-        findViewById<ImageButton>(R.id.uploadHereBtn).setOnClickListener { pickFiles() }
-        findViewById<ImageButton>(R.id.searchBtn).setOnClickListener {
-            val bar = searchBar
-            bar.visibility = if (bar.visibility == View.VISIBLE) View.GONE else View.VISIBLE
-            if (bar.visibility == View.VISIBLE) searchInput.requestFocus() else clearSearch()
-        }
-
+        folderSub = findViewById(R.id.folderSub)
+        chipRow = findViewById(R.id.chipRow)
+        galleryStatsBar = findViewById(R.id.galleryStatsBar)
+        loadingView = findViewById(R.id.loadingView)
+        emptyView = findViewById(R.id.emptyView)
+        emptyContainer = findViewById(R.id.emptyContainer)
         searchBar = findViewById(R.id.searchBar)
         searchInput = findViewById(R.id.searchInput)
-        findViewById<ImageButton>(R.id.searchClear).setOnClickListener {
-            searchInput.setText(""); clearSearch()
+        activeDateFilterBar = findViewById(R.id.activeDateFilterBar)
+        activeDateFilterText = findViewById(R.id.activeDateFilterText)
+        selectionBar = findViewById(R.id.selectionBar)
+        selCountText = findViewById(R.id.selCountText)
+        refreshLayout = findViewById(R.id.galleryRefresh)
+        recycler = findViewById(R.id.mediaRecycler)
+        fastScroller = findViewById(R.id.fastScroller)
+
+        findViewById<ImageButton>(R.id.backBtn).setOnClickListener {
+            if (selectionMode) exitSelection() else finish()
+        }
+        findViewById<ImageButton>(R.id.uploadHereBtn).setOnClickListener { pickFiles() }
+        findViewById<ImageButton>(R.id.columnsBtn).setOnClickListener {
+            val next = if (currentCols >= 5) 2 else currentCols + 1
+            applyGridColumns(next)
+        }
+        findViewById<ImageButton>(R.id.sortBtn).setOnClickListener { showSortDialog() }
+        findViewById<ImageButton>(R.id.calendarBtn).setOnClickListener { showCalendarDialog() }
+        findViewById<ImageButton>(R.id.searchBtn).setOnClickListener { toggleSearch() }
+        findViewById<ImageButton>(R.id.searchClearBtn).setOnClickListener {
+            searchInput.setText("")
+            searchBar.visibility = View.GONE
+            searchQuery = ""
+            rebuildDisplay()
+        }
+        findViewById<View>(R.id.clearDateFilterBtn).setOnClickListener {
+            selectedDayKey = null
+            activeDateFilterBar.visibility = View.GONE
+            rebuildDisplay()
+        }
+
+        // Multi-select bar buttons
+        findViewById<View>(R.id.selAllBtn).setOnClickListener {
+            if (selected.size == filteredMediaList.size) selected.clear()
+            else filteredMediaList.forEach { selected.add(it.messageId) }
+            if (selected.isEmpty()) exitSelection() else updateSelectionUi()
+            adapter.notifyDataSetChanged()
+        }
+        findViewById<View>(R.id.selFavBtn).setOnClickListener { batchToggleFavoriteSelected() }
+        findViewById<View>(R.id.selForwardBtn).setOnClickListener { batchForwardSelected() }
+        findViewById<View>(R.id.selDownloadBtn).setOnClickListener { batchDownloadSelected() }
+        findViewById<View>(R.id.selDeleteBtn).setOnClickListener { batchDeleteSelected() }
+        findViewById<View>(R.id.selCloseBtn).setOnClickListener { exitSelection() }
+        findViewById<View>(R.id.selComparePill)?.setOnClickListener {
+            val chosen = filteredMediaList.filter { selected.contains(it.messageId) && (it.isPhoto || it.isImageDocument) }
+            if (chosen.size == 2) {
+                val a = chosen[0]
+                val b = chosen[1]
+                exitSelection()
+                PhotoCompareActivity.open(this, if (a.chatId != 0L) a.chatId else chatId, a.messageId, if (b.chatId != 0L) b.chatId else chatId, b.messageId)
+            }
+        }
+        findViewById<View>(R.id.selCollagePill)?.setOnClickListener {
+            val chosen = filteredMediaList.filter { selected.contains(it.messageId) && (it.isPhoto || it.isImageDocument) }
+            if (chosen.size in 2..4) {
+                val idsArr = chosen.map { it.messageId }.toLongArray()
+                exitSelection()
+                PhotoCollageActivity.open(this, chatId, idsArr)
+            }
+        }
+
+        if (initialQuery.isNotEmpty()) {
+            searchQuery = initialQuery
+            searchBar.visibility = View.VISIBLE
+        }
+
+        buildChips()
+
+        adapter = GalleryAdapter()
+        lm = buildLayoutManager(currentCols)
+        recycler.layoutManager = lm
+        recycler.adapter = adapter
+        recycler.setHasFixedSize(true)
+        recycler.setItemViewCacheSize(24)
+        recycler.recycledViewPool.setMaxRecycledViews(1, 32) // MediaCell pool
+        recycler.itemAnimator = null // smoother fling while loading thumbs
+        recycler.addItemDecoration(GridSpacing(2))
+        // Google-Photos-style Drag-to-Multi-Select when in selection mode (v28.0)
+        recycler.addOnItemTouchListener(object : RecyclerView.SimpleOnItemTouchListener() {
+            override fun onInterceptTouchEvent(rv: RecyclerView, e: android.view.MotionEvent): Boolean {
+                if (!selectionMode) {
+                    dragSelectActive = false
+                    return false
+                }
+                when (e.actionMasked) {
+                    android.view.MotionEvent.ACTION_MOVE -> {
+                        if (e.pointerCount == 1 && dragSelectActive) return true
+                    }
+                    android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
+                        dragSelectActive = false
+                        lastDragSelectPos = -1
+                    }
+                }
+                return false
+            }
+            override fun onTouchEvent(rv: RecyclerView, e: android.view.MotionEvent) {
+                if (!selectionMode) return
+                when (e.actionMasked) {
+                    android.view.MotionEvent.ACTION_MOVE -> {
+                        val child = rv.findChildViewUnder(e.x, e.y) ?: return
+                        val pos = rv.getChildAdapterPosition(child)
+                        if (pos != RecyclerView.NO_POSITION && pos != lastDragSelectPos && pos in displayRows.indices) {
+                            lastDragSelectPos = pos
+                            val row = displayRows[pos]
+                            if (row is GalleryRow.MediaCell) {
+                                if (selected.add(row.item.messageId)) {
+                                    adapter.notifyItemChanged(pos)
+                                    updateSelectionUi()
+                                }
+                            }
+                        }
+                    }
+                    android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
+                        dragSelectActive = false
+                        lastDragSelectPos = -1
+                    }
+                }
+            }
+        })
+
+        if (initialQuery.isNotEmpty()) {
+            searchInput.setText(initialQuery)
         }
         searchInput.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
             override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
             override fun afterTextChanged(s: Editable?) {
-                searchQuery = s?.toString()?.trim()?.takeIf { it.isNotEmpty() }
-                rebuildRows()
-                adapter.notifyDataSetChanged()
-                checkEmpty()
+                searchQuery = s?.toString()?.trim() ?: ""
+                rebuildDisplay()
             }
         })
 
-        // selection bar
-        selectionBar = findViewById(R.id.selectionBar)
-        selCount = findViewById(R.id.selCount)
-        findViewById<ImageButton>(R.id.selClose).setOnClickListener { exitSelection() }
-        findViewById<ImageButton>(R.id.selAll).setOnClickListener {
-            performHapticSafe()
-            synchronized(displayItems) {
-                for (it in displayItems) selected.add(it.messageId)
+        // Pinch-to-Zoom live column density (Google Photos style)
+        val pinchDetector = ScaleGestureDetector(this, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
+            override fun onScale(detector: ScaleGestureDetector): Boolean {
+                val now = System.currentTimeMillis()
+                if (now - lastPinchAt < 320L) return true
+                val f = detector.scaleFactor
+                if (f > 1.16f && currentCols > 2) {
+                    lastPinchAt = now
+                    applyGridColumns(currentCols - 1)
+                    return true
+                } else if (f < 0.86f && currentCols < 5) {
+                    lastPinchAt = now
+                    applyGridColumns(currentCols + 1)
+                    return true
+                }
+                return false
             }
-            notifySelection()
-            adapter.notifyDataSetChanged()
-        }
-        findViewById<ImageButton>(R.id.selDownload).setOnClickListener {
-            performHapticSafe(); saveSelected()
-        }
-        findViewById<ImageButton>(R.id.selShare).setOnClickListener {
-            performHapticSafe(); shareSelected()
-        }
-        findViewById<ImageButton>(R.id.selDelete).setOnClickListener {
-            performHapticSafe(); deleteSelected()
+        })
+        recycler.setOnTouchListener { _, ev ->
+            if (ev.pointerCount >= 2) pinchDetector.onTouchEvent(ev)
+            false
         }
 
-        chipRow = findViewById(R.id.chipRow)
-        loadingView = findViewById(R.id.loadingView)
-        emptyView = findViewById(R.id.emptyView)
-        emptyTitle = findViewById(R.id.emptyTitle)
-        swipeRefresh = findViewById(R.id.swipeRefresh)
-
-        buildChips()
-
-        val recycler = findViewById<RecyclerView>(R.id.mediaRecycler)
-        adapter = MediaAdapter()
-        lm = GridLayoutManager(this, Prefs.grid(this))
-        recycler.layoutManager = lm
-        recycler.adapter = adapter
-        recycler.addItemDecoration(GridSpacing(2))
+        val scrollTopPill = findViewById<View>(R.id.ftScrollTopPill)
+        UiPolish.attachSpringPress(scrollTopPill, 0.94f)
+        scrollTopPill.setOnClickListener { recycler.smoothScrollToPosition(0) }
 
         recycler.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+            override fun onScrollStateChanged(rv: RecyclerView, newState: Int) {
+                // Pause Glide decode during fling for 60fps scroll (Google Photos pattern)
+                if (newState == RecyclerView.SCROLL_STATE_SETTLING || newState == RecyclerView.SCROLL_STATE_DRAGGING) {
+                    if (newState == RecyclerView.SCROLL_STATE_SETTLING) {
+                        Glide.with(this@FolderTabsActivity).pauseRequests()
+                    }
+                } else {
+                    Glide.with(this@FolderTabsActivity).resumeRequests()
+                }
+                if (newState == RecyclerView.SCROLL_STATE_IDLE) {
+                    Glide.with(this@FolderTabsActivity).resumeRequests()
+                }
+            }
             override fun onScrolled(rv: RecyclerView, dx: Int, dy: Int) {
+                val first = lm.findFirstVisibleItemPosition()
+                scrollTopPill.visibility = if (first >= 15 && selected.isEmpty()) View.VISIBLE else View.GONE
                 if (dy <= 0 || loading || endReached) return
                 val visible = lm.childCount
                 val total = lm.itemCount
-                val first = lm.findFirstVisibleItemPosition()
-                if (first + visible + 12 >= total) loadMore()
+                // Prefetch earlier for smoother lazy load
+                if (first + visible + 28 >= total) loadMore()
             }
         })
 
-        swipeRefresh.setColorSchemeColors(ContextCompat.getColor(this, R.color.primary))
-        swipeRefresh.setOnRefreshListener {
-            performHapticSafe()
-            synchronized(items) { items.clear() }
-            thumbCache.clear()
-            expandedAlbums.clear()
-            endReached = false
-            loading = false
-            rebuildRows()
-            adapter.notifyDataSetChanged()
-            loadMore()
+        // Fast scroller with floating date bubble
+        fastScroller.attach(recycler) { pos ->
+            val row = displayRows.getOrNull(pos) ?: return@attach null
+            when (row) {
+                is GalleryRow.DateHeader -> row.label
+                is GalleryRow.AlbumHeader -> row.dateLabel
+                is GalleryRow.MediaCell -> Media.formatDate(row.item.date)
+            }
         }
+
+        refreshLayout.setColorSchemeColors(
+            ThemeHelper.accentColor(this),
+            ContextCompat.getColor(this, R.color.accent)
+        )
+        refreshLayout.setProgressBackgroundColorSchemeColor(if (ThemeHelper.isLight(this)) ThemeHelper.SURFACE_LIGHT else Color.parseColor("#182330"))
+        refreshLayout.setOnRefreshListener { resetAndLoad() }
 
         Td.init(applicationContext)
         Td.addFileListener(fileListener)
 
-        loadMore()
+        resetAndLoad()
     }
 
-    private fun clearSearch() {
-        searchQuery = null
-        rebuildRows()
-        adapter.notifyDataSetChanged()
-        checkEmpty()
-    }
-
-    private fun onFileUpdate(f: TdApi.File) {
-        val pct = if (f.size > 0) (f.local.downloadedSize * 100 / f.size).toInt() else 0
-        downloadProgress[f.id] = pct
-        runOnUiThread { adapter.updateProgress(f.id, pct) }
-
-        if (f.local.isDownloadingCompleted) {
-            // finished "save to phone" job?
-            val saveName = pendingSaves.remove(f.id)
-            if (saveName != null) {
-                val ok = saveToDownloads(f.local.path, saveName)
-                runOnUiThread {
-                    Toast.makeText(this,
-                        if (ok) R.string.saved_to_downloads else R.string.err_td,
-                        Toast.LENGTH_SHORT).show()
-                }
-            }
-            // finished member of a share batch?
-            val batch = pendingShares.remove(f.id)
-            if (batch != null) {
-                batch.files.add(f.local.path to "file")
-                batch.waiting.remove(f.id)
-                if (batch.waiting.isEmpty()) runOnUiThread { launchShare(batch) }
-            }
-            // pending open-with?
-            if (pendingOpenWithFileId == f.id) {
-                pendingOpenWithFileId = 0
-                val name = pendingOpenWithName
-                pendingOpenWithName = null
-                runOnUiThread { showOpenWithSheet(f.local.path, name) }
-            }
+    override fun onResume() {
+        super.onResume()
+        SecurityHelper.applyScreenSecurity(this)
+        if (displayRows.isNotEmpty()) {
+            if (favoritesMode) rebuildDisplay() else adapter.notifyDataSetChanged()
         }
     }
 
     override fun onDestroy() {
         super.onDestroy()
+        MusicQueueManager.removeListener(musicListener)
         Td.removeFileListener(fileListener)
+        if (chatId != 0L) Td.closeChat(chatId)
+    }
+
+    private fun buildLayoutManager(cols: Int): GridLayoutManager {
+        return GridLayoutManager(this, cols).apply {
+            spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
+                override fun getSpanSize(position: Int): Int {
+                    val row = displayRows.getOrNull(position)
+                    return if (row is GalleryRow.DateHeader || row is GalleryRow.AlbumHeader) cols else 1
+                }
+            }
+        }
+    }
+
+    private fun applyGridColumns(cols: Int) {
+        val clamped = cols.coerceIn(2, 5)
+        if (clamped == currentCols) return
+        val firstVisible = lm.findFirstVisibleItemPosition().coerceAtLeast(0)
+        currentCols = clamped
+        Prefs.setGrid(this, clamped)
+        lm = buildLayoutManager(clamped)
+        recycler.layoutManager = lm
+        adapter.notifyDataSetChanged()
+        recycler.scrollToPosition(firstVisible)
+        if (Prefs.haptics(this)) {
+            try { recycler.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY) } catch (_: Exception) {}
+        }
+        PremiumToast.make(this, getString(R.string.pinch_cols_toast, clamped), Toast.LENGTH_SHORT).show()
     }
 
     // ------------------------------------------------------------------
-    // chips
+    // Chips (All, ★ Favorites, Photos, Videos, Docs, Audio, Archives)
     // ------------------------------------------------------------------
 
     private fun chipLabel(cat: Media.Category?): String = when (cat) {
         null -> getString(R.string.tab_all)
-        Media.Category.ALL_MEDIA -> getString(R.string.cat_media)
         else -> getString(cat.title())
     }
 
     private fun buildChips() {
         chipRow.removeAllViews()
-        val tabs = listOf<Media.Category?>(null, Media.Category.ALL_MEDIA, Media.Category.PHOTOS,
-            Media.Category.VIDEOS, Media.Category.AUDIO, Media.Category.ARCHIVE, Media.Category.DOCS)
+        // 1. All chip
+        addChip(getString(R.string.tab_all), !favoritesMode && !offlineMode && !largeFilesMode && currentTab == null && activeSubFolder == null) {
+            if (!favoritesMode && !offlineMode && !largeFilesMode && currentTab == null && activeSubFolder == null) return@addChip
+            favoritesMode = false; offlineMode = false; largeFilesMode = false; currentTab = null; activeSubFolder = null
+            buildChips()
+            resetAndLoad()
+        }
+        // 2. ★ Favorites chip
+        addChip("★ " + getString(R.string.cat_favorites), favoritesMode) {
+            if (favoritesMode) return@addChip
+            favoritesMode = true; offlineMode = false; largeFilesMode = false
+            val needReload = currentTab != null
+            currentTab = null
+            buildChips()
+            if (needReload || rawItems.isEmpty()) resetAndLoad() else rebuildDisplay()
+        }
+        // 3. Offline chip
+        addChip(getString(R.string.cat_offline), offlineMode) {
+            if (offlineMode) return@addChip
+            offlineMode = true; favoritesMode = false; largeFilesMode = false
+            val needReload = currentTab != null
+            currentTab = null
+            buildChips()
+            if (needReload || rawItems.isEmpty()) resetAndLoad() else rebuildDisplay()
+        }
+        // 4. Large Files (> 50 MB) chip
+        addChip(getString(R.string.cat_large_files), largeFilesMode) {
+            if (largeFilesMode) return@addChip
+            largeFilesMode = true; favoritesMode = false; offlineMode = false
+            val needReload = currentTab != null
+            currentTab = null
+            buildChips()
+            if (needReload || rawItems.isEmpty()) resetAndLoad() else rebuildDisplay()
+        }
+        // 5. Category chips
+        val tabs = listOf(
+            Media.Category.PHOTOS, Media.Category.VIDEOS,
+            Media.Category.DOCS, Media.Category.AUDIO, Media.Category.ARCHIVE
+        )
         for (t in tabs) {
-            val chip = TextView(this).apply {
-                text = chipLabel(t)
-                setTextIsSelectable(false)
-                setPadding(28, 12, 28, 12)
-                textSize = 13f
-                typeface = android.graphics.Typeface.DEFAULT_BOLD
-                setSingleLine()
-            }
-            styleChip(chip, t == currentTab)
-            chip.setOnClickListener {
-                if (currentTab == t) return@setOnClickListener
-                currentTab = t
-                expandedAlbums.clear()
+            addChip(chipLabel(t), !favoritesMode && !offlineMode && !largeFilesMode && activeSubFolder == null && currentTab == t) {
+                if (!favoritesMode && !offlineMode && !largeFilesMode && activeSubFolder == null && currentTab == t) return@addChip
+                favoritesMode = false; offlineMode = false; largeFilesMode = false; activeSubFolder = null; currentTab = t
                 buildChips()
-                switchTab()
+                resetAndLoad()
             }
-            chipRow.addView(chip)
-            (chip.layoutParams as LinearLayout.LayoutParams).marginEnd = 12
+        }
+        // 6. Virtual Sub-Folder chips (v15.0)
+        if (!globalSearchMode && !trashMode) {
+            val subs = Prefs.subFolders(this, chatId)
+            for (sub in subs) {
+                val chip = addChip("📁 $sub", activeSubFolder.equals(sub, ignoreCase = true)) {
+                    activeSubFolder = if (activeSubFolder.equals(sub, ignoreCase = true)) null else sub
+                    favoritesMode = false; offlineMode = false; largeFilesMode = false; currentTab = null
+                    buildChips()
+                    rebuildDisplay()
+                }
+                chip.setOnLongClickListener {
+                    PremiumSheet.showConfirm(
+                        this,
+                        "Remove Sub-Folder \"$sub\"?",
+                        "Files stay safe in Telegram. Only the virtual sub-folder filter chip will be removed.",
+                        "📁",
+                        "Remove",
+                        isDanger = true
+                    ) {
+                        Prefs.removeSubFolder(this, chatId, sub)
+                        if (activeSubFolder.equals(sub, ignoreCase = true)) activeSubFolder = null
+                        buildChips()
+                        rebuildDisplay()
+                    }
+                    true
+                }
+            }
+            addChip("+ Sub-Folder", false) {
+                PremiumSheet.showInput(
+                    this,
+                    "New Virtual Sub-Folder",
+                    "Filters files whose caption or name contains #Sub_<Name> or <Name>.",
+                    "e.g. Receipts, Trips, Notes",
+                    "",
+                    getString(R.string.create)
+                ) { nm ->
+                    Prefs.addSubFolder(this, chatId, nm)
+                    activeSubFolder = nm
+                    buildChips()
+                    rebuildDisplay()
+                }
+            }
         }
     }
 
-    private fun styleChip(chip: TextView, active: Boolean) {
-        chip.background = ContextCompat.getDrawable(this, if (active) R.drawable.bg_chip_active else R.drawable.bg_chip)
-        chip.setTextColor(
-            if (active) ContextCompat.getColor(this, R.color.appChipTextOnActive)
-            else ContextCompat.getColor(this, R.color.appTextSecondary)
-        )
+    private fun addChip(label: String, active: Boolean, onClick: () -> Unit): TextView {
+        val light = ThemeHelper.isLight(this)
+        val accent = ThemeHelper.accentColor(this)
+        val dp = resources.displayMetrics.density
+        val chip = TextView(this).apply {
+            text = label
+            setPadding(28, 12, 28, 12)
+            textSize = 12.5f
+            typeface = Typeface.DEFAULT_BOLD
+            setSingleLine()
+            background = when {
+                active -> ThemeHelper.roundedRect(accent, 18f * dp)
+                light -> ThemeHelper.roundedRect(ThemeHelper.SURFACE_TONAL_LIGHT, 18f * dp, ThemeHelper.BORDER_LIGHT, (1f * dp).toInt())
+                else -> ContextCompat.getDrawable(this@FolderTabsActivity, R.drawable.bg_chip)
+            }
+            setTextColor(
+                when {
+                    active -> Color.WHITE
+                    light -> ThemeHelper.TEXT_PRIMARY_LIGHT
+                    else -> 0xCCFFFFFF.toInt()
+                }
+            )
+            setOnClickListener { onClick() }
+        }
+        chipRow.addView(chip)
+        (chip.layoutParams as LinearLayout.LayoutParams).marginEnd = 10
+        return chip
     }
 
-    private fun switchTab() {
-        items.clear()
-        rebuildRows()
+    private fun toggleSearch() {
+        if (searchBar.visibility == View.VISIBLE) {
+            searchBar.visibility = View.GONE
+            searchInput.setText("")
+            searchQuery = ""
+            rebuildDisplay()
+        } else {
+            searchBar.visibility = View.VISIBLE
+            searchInput.requestFocus()
+        }
+    }
+
+    private fun showSortDialog() {
+        val opts = arrayOf(
+            getString(R.string.sort_newest),
+            getString(R.string.sort_oldest),
+            getString(R.string.sort_largest),
+            getString(R.string.sort_smallest),
+            getString(R.string.sort_name)
+        )
+        PremiumSheet.showSingleChoice(
+            this,
+            getString(R.string.sort_by),
+            "Choose how items are ordered",
+            opts.toList(),
+            sortMode
+        ) { which ->
+            sortMode = which
+            Prefs.setSortOrder(this, which)
+            rebuildDisplay()
+        }
+    }
+
+    private fun showCalendarDialog() {
+        val counts = HashMap<String, Int>()
+        for (it in rawItems) {
+            val key = it.dayKey()
+            counts[key] = (counts[key] ?: 0) + 1
+        }
+        CalendarFilterDialog.show(this, counts, selectedDayKey) { chosenKey ->
+            selectedDayKey = chosenKey
+            if (chosenKey != null) {
+                val cnt = counts[chosenKey] ?: 0
+                activeDateFilterBar.visibility = View.VISIBLE
+                activeDateFilterText.text = "$chosenKey  •  $cnt files"
+            } else {
+                activeDateFilterBar.visibility = View.GONE
+            }
+            rebuildDisplay()
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Data Loading
+    // ------------------------------------------------------------------
+
+    private fun resetAndLoad() {
+        loadGeneration++
+        rawItems.clear()
+        displayRows.clear()
+        filteredMediaList.clear()
+        adapter.notifyDataSetChanged()
+        cursorMsgId = 0L
         endReached = false
         loading = false
         loadingView.visibility = View.VISIBLE
+        emptyContainer.visibility = View.GONE
         emptyView.visibility = View.GONE
         loadMore()
     }
 
-    // ------------------------------------------------------------------
-    // data loading
-    // ------------------------------------------------------------------
-
-    private fun tdFilter(): TdApi.SearchMessagesFilter = when (currentTab) {
-        null -> TdApi.SearchMessagesFilterEmpty()
+    private fun tdFilter(): TdApi.SearchMessagesFilter? = when (currentTab) {
+        null -> null
         Media.Category.ALL_MEDIA -> TdApi.SearchMessagesFilterPhotoAndVideo()
         Media.Category.PHOTOS -> TdApi.SearchMessagesFilterPhoto()
         Media.Category.VIDEOS -> TdApi.SearchMessagesFilterVideo()
@@ -311,238 +637,342 @@ class FolderTabsActivity : AppCompatActivity() {
         Media.Category.ARCHIVE, Media.Category.DOCS -> TdApi.SearchMessagesFilterDocument()
     }
 
-    private fun itemMatches(item: Media.Item): Boolean = when (currentTab) {
+    private fun itemMatchesTab(item: Media.Item): Boolean = when (currentTab) {
         null -> true
-        Media.Category.ALL_MEDIA, Media.Category.PHOTOS, Media.Category.VIDEOS, Media.Category.AUDIO -> true
         Media.Category.ARCHIVE -> item.isArchive
-        Media.Category.DOCS -> !item.isArchive && item.isDocument
+        Media.Category.DOCS -> item.isDocument && !item.isArchive
+        else -> true
     }
 
     private fun loadMore() {
         if (loading || endReached) return
         loading = true
-        if (items.isEmpty()) loadingView.visibility = View.VISIBLE
-        val from = items.lastOrNull()?.messageId ?: 0L
+        val gen = loadGeneration
+        if (rawItems.isEmpty()) loadingView.visibility = View.VISIBLE
+
         Thread {
-            val req = TdApi.SearchChatMessages()
-            req.chatId = chatId
-            req.query = ""
-            req.fromMessageId = from
-            req.offset = 0
-            req.limit = PAGE
-            req.filter = tdFilter()
-            var res = Td.cast<TdApi.FoundChatMessages>(Td.sendSync(req, 60))
-
-            // docs tab needs client-side filtering -> fetch extra pages
-            val fetched = mutableListOf<TdApi.Message>()
-            while (res != null) {
-                fetched.addAll(res.messages)
-                val matches = res.messages.mapNotNull { Media.Item.fromMessage(it) }.count { itemMatches(it) }
-                if (matches >= PAGE || res.messages.isEmpty() || res.nextFromMessageId == 0L) break
-                if (fetched.size > 600) break // safety cap for low RAM
-                val q2 = TdApi.SearchChatMessages()
-                q2.chatId = chatId; q2.query = ""; q2.fromMessageId = res.nextFromMessageId
-                q2.offset = 0; q2.limit = PAGE; q2.filter = tdFilter()
-                res = Td.cast<TdApi.FoundChatMessages>(Td.sendSync(q2, 60))
+            var targetChat = chatId
+            if (targetChat == 0L || isSaved) {
+                val saved = Td.ensureSavedMessagesChat()
+                if (saved != 0L) {
+                    targetChat = saved
+                    chatId = saved
+                }
+            } else {
+                Td.ensureReady(15)
             }
 
-            var needRebuild = false
-            runOnUiThread {
-                loading = false
-                loadingView.visibility = View.GONE
-                swipeRefresh.isRefreshing = false
-                if (res == null) { endReached = true; checkEmpty(); return@runOnUiThread }
-                synchronized(items) {
-                    val seen = items.map { it.messageId }.toHashSet()
-                    for (m in fetched) {
-                        val it = Media.Item.fromMessage(m) ?: continue
-                        if (!itemMatches(it)) continue
-                        if (seen.add(it.messageId)) { items.add(it); needRebuild = true }
+            if (targetChat == 0L) {
+                runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    if (gen != loadGeneration) return@runOnUiThread
+                    loading = false
+                    refreshLayout.isRefreshing = false
+                    loadingView.visibility = View.GONE
+                    emptyContainer.visibility = View.VISIBLE
+                    emptyView.visibility = View.VISIBLE
+                    emptyView.text = getString(R.string.err_td)
+                }
+                return@Thread
+            }
+
+            if (globalSearchMode) {
+                val locked = Prefs.lockedFolderIds(this)
+                val allChats = LinkedHashSet<Long>()
+                if (!locked.contains(targetChat)) allChats.add(targetChat)
+                Prefs.folders(this).filter { !locked.contains(it.chatId) }.forEach { allChats.add(it.chatId) }
+                val collected = mutableListOf<Media.Item>()
+                for (cid in allChats) {
+                    try {
+                        val req = TdApi.SearchChatMessages().apply {
+                            this.chatId = cid
+                            this.query = searchQuery
+                            this.fromMessageId = 0L
+                            this.offset = 0
+                            this.limit = 50
+                            this.filter = TdApi.SearchMessagesFilterEmpty()
+                        }
+                        val res = Td.cast<TdApi.FoundChatMessages>(Td.sendSync(req, 15))
+                        res?.messages?.forEach { m ->
+                            Media.Item.fromMessage(m)?.let { it ->
+                                itemChatByMsgId[it.messageId] = cid
+                                collected.add(it)
+                            }
+                        }
+                    } catch (_: Exception) {}
+                }
+                runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    if (gen != loadGeneration) return@runOnUiThread
+                    loading = false
+                    endReached = true
+                    refreshLayout.isRefreshing = false
+                    loadingView.visibility = View.GONE
+                    rawItems.addAll(collected)
+                    rebuildDisplay()
+                }
+                return@Thread
+            }
+            if (cursorMsgId == 0L) {
+                Td.openChat(targetChat)
+            }
+
+            val filter = tdFilter()
+            val newlyCollected = mutableListOf<Media.Item>()
+            var curFrom = cursorMsgId
+            var reachedEnd = false
+
+            if (filter == null) {
+                var emptyStreak = 0
+                var pages = 0
+                while (newlyCollected.size < PAGE && pages < 12) {
+                    pages++
+                    val req = TdApi.GetChatHistory().apply {
+                        this.chatId = targetChat
+                        this.fromMessageId = curFrom
+                        this.offset = 0
+                        this.limit = 100
+                        this.onlyLocal = false
                     }
+                    val res = Td.cast<TdApi.Messages>(Td.sendSync(req, 45))
+                    val msgs = res?.messages
+                    if (msgs == null || msgs.isEmpty()) {
+                        emptyStreak++
+                        if (emptyStreak >= 2) {
+                            reachedEnd = true
+                            break
+                        }
+                        try { Thread.sleep(350) } catch (_: InterruptedException) {}
+                        continue
+                    }
+                    emptyStreak = 0
+                    for (m in msgs) {
+                        Media.Item.fromMessage(m)?.let { newlyCollected.add(it) }
+                    }
+                    val lastId = msgs.last().id
+                    if (lastId == curFrom) {
+                        reachedEnd = true
+                        break
+                    }
+                    curFrom = lastId
                 }
-                if (needRebuild) {
-                    rebuildRows()
-                    adapter.notifyDataSetChanged()
+            } else {
+                var pages = 0
+                while (newlyCollected.size < PAGE && pages < 10) {
+                    pages++
+                    val req = TdApi.SearchChatMessages().apply {
+                        this.chatId = targetChat
+                        this.query = ""
+                        this.fromMessageId = curFrom
+                        this.offset = 0
+                        this.limit = 80
+                        this.filter = filter
+                    }
+                    val res = Td.cast<TdApi.FoundChatMessages>(Td.sendSync(req, 45))
+                    if (res == null || res.messages.isEmpty()) {
+                        reachedEnd = true
+                        break
+                    }
+                    for (m in res.messages) {
+                        val it = Media.Item.fromMessage(m) ?: continue
+                        if (itemMatchesTab(it)) newlyCollected.add(it)
+                    }
+                    val nextId = res.nextFromMessageId
+                    if (nextId == 0L || nextId == curFrom) {
+                        reachedEnd = true
+                        break
+                    }
+                    curFrom = nextId
                 }
-                if (fetched.isEmpty() || fetched.size < PAGE) endReached = true
-                checkEmpty()
             }
 
-            // Telegram API limitation: chat search may not return every album
-            // member (tdlib/td#3443). Recover missing album siblings so albums
-            // can be stacked/expanded properly.
-            recoverAlbums()
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                if (gen != loadGeneration) return@runOnUiThread
+                loading = false
+                refreshLayout.isRefreshing = false
+                loadingView.visibility = View.GONE
+                cursorMsgId = curFrom
+                if (reachedEnd) endReached = true
+
+                val seen = rawItems.map { it.messageId }.toHashSet()
+                for (it in newlyCollected) {
+                    if (seen.add(it.messageId)) rawItems.add(it)
+                }
+                rebuildDisplay()
+            }
         }.start()
     }
 
-    /** Fetch and merge album members that chat search did not return. */
-    private fun recoverAlbums() {
-        var changed = false
-        synchronized(items) {
-            var i = 0
-            while (i < items.size) {
-                val it = items[i]
-                if (it.albumId == 0L) { i++; continue }
-                // find existing run of the same album
-                var j = i
-                while (j < items.size && items[j].albumId == it.albumId) j++
-                val runSize = j - i
-                if (runSize == 1 && recoveredAlbums.add(it.albumId)) {
-                    val members = fetchAlbumMembers(it)
-                    if (members.size > runSize) {
-                        items.removeAll { m -> m.albumId == it.albumId }
-                        val sorted = members.sortedByDescending { m -> m.messageId }
-                        items.addAll(i.coerceAtMost(items.size), sorted)
-                        changed = true
-                        // stay at i and re-scan the inserted block
-                    } else {
-                        i = j
-                    }
-                } else {
-                    i = j
-                }
+    private fun rebuildDisplay() {
+        if (!::adapter.isInitialized) return
+        val q = searchQuery.lowercase()
+        val favIds = if (favoritesMode) Prefs.favoriteIdsForChat(this, chatId) else emptySet()
+
+        var list = rawItems.filter { item ->
+            val favOk = !favoritesMode || favIds.contains(item.messageId)
+            val offOk = !offlineMode || item.isCachedLocally()
+            val largeOk = !largeFilesMode || item.sizeBytes() >= 50L * 1024L * 1024L
+            val dayOk = selectedDayKey == null || item.dayKey() == selectedDayKey
+            val tagOk = activeTagFilter.isNullOrBlank() || item.caption.contains(activeTagFilter!!, ignoreCase = true)
+            val subOk = activeSubFolder == null || run {
+                val sf = activeSubFolder!!.lowercase()
+                val tag = "#sub_${sf.replace(" ", "_")}"
+                item.caption.lowercase().contains(tag) ||
+                    item.caption.lowercase().contains(sf) ||
+                    item.fileName().lowercase().contains(sf)
+            }
+            val qOk = q.isEmpty() ||
+                item.fileName().lowercase().contains(q) ||
+                item.caption.lowercase().contains(q) ||
+                item.fileExtension().lowercase().contains(q) ||
+                Media.formatDate(item.date).lowercase().contains(q)
+            favOk && offOk && largeOk && dayOk && tagOk && subOk && qOk
+        }
+
+        list = when (sortMode) {
+            1 -> list.sortedBy { it.date }
+            2 -> list.sortedByDescending { it.sizeBytes() }
+            3 -> list.sortedBy { it.sizeBytes() }
+            4 -> list.sortedBy { it.fileName().lowercase() }
+            else -> list.sortedByDescending { it.date }
+        }
+
+        filteredMediaList.clear()
+        filteredMediaList.addAll(list) // full list so viewer can swipe every media in an album
+        rebuildAlbumSizeMap(list)
+
+        // Group members by albumId so collapsed albums show 1 tile with count badge,
+        // and clicking expands the full album right in-place inside Cloud Gallery.
+        val albumMembersMap = LinkedHashMap<Long, MutableList<Media.Item>>()
+        for (it in list) {
+            if (it.albumId != 0L) {
+                albumMembersMap.getOrPut(it.albumId) { mutableListOf() }.add(it)
             }
         }
-        if (changed) runOnUiThread { rebuildRows(); adapter.notifyDataSetChanged() }
-    }
 
-    private fun fetchAlbumMembers(seed: Media.Item): List<Media.Item> {
-        val out = LinkedHashMap<Long, Media.Item>()
-        out[seed.messageId] = seed
-        val idx = items.indexOfFirst { m -> m.messageId == seed.messageId }
-        // members sent BEFORE the seed (older side)
-        addHistoryMembers(seed.messageId, seed.albumId, out)
-        // members sent AFTER the seed (newer side): scan history older than the
-        // next-newer item (or from the very top when seed is the newest)
-        val newerAnchor = if (idx > 0) items[idx - 1].messageId else 0L
-        addHistoryMembers(newerAnchor, seed.albumId, out)
-        return out.values.toList()
-    }
-
-    private fun addHistoryMembers(fromMessageId: Long, albumId: Long, out: MutableMap<Long, Media.Item>) {
-        try {
-            val h = TdApi.GetChatHistory()
-            h.chatId = chatId
-            h.fromMessageId = fromMessageId
-            h.offset = 0
-            h.limit = 15
-            h.onlyLocal = false
-            val res = Td.cast<TdApi.Messages>(Td.sendSync(h, 20)) ?: return
-            for (m in res.messages) {
-                if (m.mediaAlbumId == albumId) {
-                    Media.Item.fromMessage(m)?.let { out.putIfAbsent(m.id, it) }
+        fun appendDisplayItem(it: Media.Item) {
+            val aid = it.albumId
+            val members = if (aid != 0L) albumMembersMap[aid] else null
+            if (aid != 0L && members != null && members.size > 1 && expandedAlbumIds.contains(aid)) {
+                displayRows.add(GalleryRow.AlbumHeader(aid, members.size, Media.formatDate(it.date)))
+                members.forEachIndexed { idx, member ->
+                    displayRows.add(GalleryRow.MediaCell(member, idx + 1, members.size))
                 }
-            }
-        } catch (_: Exception) {}
-    }
-
-    private fun checkEmpty() {
-        val show = rows.isEmpty() && endReached
-        emptyView.visibility = if (show) View.VISIBLE else View.GONE
-        if (show) {
-            emptyTitle.text = if (searchQuery != null)
-                getString(R.string.search_none, searchQuery)
-            else getString(R.string.empty_title)
-        }
-    }
-
-    // ------------------------------------------------------------------
-    // display rows (album stacking + expansion + sort + search filter)
-    // ------------------------------------------------------------------
-
-    private fun rebuildRows() {
-        synchronized(items) {
-            displayItems.clear()
-            // sort order: 0 = newest first (as loaded), 1 = oldest first
-            val src = if (Prefs.sortOrder(this) == 1) items.asReversed() else items
-            displayItems.addAll(src)
-            if (searchQuery != null) {
-                val q = searchQuery!!.lowercase()
-                displayItems.removeAll {
-                    (it.fileName() ?: "").lowercase().let { n -> !n.contains(q) }
-                }
-            }
-            rows.clear()
-            var i = 0
-            while (i < displayItems.size) {
-                val it = displayItems[i]
-                if (it.albumId != 0L && it.albumId !in expandedAlbums) {
-                    var j = i
-                    while (j < displayItems.size && displayItems[j].albumId == it.albumId) j++
-                    rows.add(Row.Stack(displayItems.subList(i, j).toList()))
-                    i = j
-                } else {
-                    val collapseFor = if (it.albumId != 0L &&
-                        (i == 0 || displayItems[i - 1].albumId != it.albumId)) it.albumId else null
-                    val row = if (it.isDocument || it.isAudio) Row.Doc(it, collapseFor)
-                              else Row.Cell(it, collapseFor)
-                    rows.add(row)
-                    i++
-                }
+            } else {
+                displayRows.add(GalleryRow.MediaCell(it))
             }
         }
-    }
 
-    /** Tap on a stack: expand the album right where it is. */
-    private fun expandAlbum(albumId: Long) {
-        expandedAlbums.add(albumId)
-        rebuildRows()
+        fun collapseAlbums(src: List<Media.Item>): List<Media.Item> {
+            val out = ArrayList<Media.Item>(src.size)
+            val seenAlbum = HashSet<Long>()
+            for (it in src) {
+                if (it.albumId != 0L) {
+                    if (!seenAlbum.add(it.albumId)) continue
+                }
+                out.add(it)
+            }
+            return out
+        }
+        val displayList = collapseAlbums(list)
+
+        displayRows.clear()
+        val groupByDate = Prefs.showDates(this) && (sortMode == 0 || sortMode == 1)
+        if (groupByDate && displayList.isNotEmpty()) {
+            val grouped = LinkedHashMap<String, MutableList<Media.Item>>()
+            for (it in displayList) {
+                grouped.getOrPut(it.dayKey()) { mutableListOf() }.add(it)
+            }
+            for ((dayKey, dayItems) in grouped) {
+                // Header count = real items that day (including hidden album members)
+                val realCount = list.count { it.dayKey() == dayKey }
+                val label = Media.formatDateHeader(this, dayItems.first().date)
+                displayRows.add(GalleryRow.DateHeader(label, dayKey, realCount))
+                for (it in dayItems) {
+                    appendDisplayItem(it)
+                }
+            }
+        } else {
+            for (it in displayList) {
+                appendDisplayItem(it)
+            }
+        }
+
         adapter.notifyDataSetChanged()
-    }
+        folderSub.text = getString(R.string.items_count, filteredMediaList.size)
+        renderMemoriesStrip()
+        renderSmartTagChips()
 
-    private fun collapseAlbum(albumId: Long) {
-        expandedAlbums.remove(albumId)
-        rebuildRows()
-        adapter.notifyDataSetChanged()
+        // Update Gallery Stats Bar (count • total size • offline count)
+        if (filteredMediaList.isNotEmpty()) {
+            val totalSize = filteredMediaList.sumOf { it.sizeBytes() }
+            val offlineCnt = filteredMediaList.count { it.isCachedLocally() }
+            galleryStatsBar.visibility = View.VISIBLE
+            galleryStatsBar.text = getString(
+                R.string.gallery_stats_fmt,
+                filteredMediaList.size,
+                Media.formatBytes(totalSize),
+                offlineCnt
+            )
+        } else {
+            galleryStatsBar.visibility = View.GONE
+        }
+
+        val showEmpty = displayRows.isEmpty() && !loading
+        emptyContainer.visibility = if (showEmpty) View.VISIBLE else View.GONE
+        emptyView.visibility = if (showEmpty) View.VISIBLE else View.GONE
+        emptyView.text = if (searchQuery.isNotEmpty() || selectedDayKey != null || favoritesMode) {
+            getString(R.string.empty_search)
+        } else {
+            getString(R.string.empty_folder)
+        }
     }
 
     // ------------------------------------------------------------------
-    // thumbs
+    // Thumbnails
     // ------------------------------------------------------------------
 
-    private fun requestThumb(item: Media.Item): String? {
-        thumbCache[item.messageId]?.let { return it }
+    private fun resolveThumbPath(item: Media.Item): String? {
         val file = item.thumbFile() ?: return null
-        if (file.local.isDownloadingCompleted) {
-            thumbCache[item.messageId] = file.local.path
+        thumbPathByFileId[file.id]?.let { return it }
+        if (file.local != null && file.local.isDownloadingCompleted && !file.local.path.isNullOrEmpty()) {
+            thumbPathByFileId[file.id] = file.local.path
             return file.local.path
         }
-        val dl = TdApi.DownloadFile()
-        dl.fileId = file.id
-        dl.priority = 4
-        dl.offset = 0
-        dl.limit = 0
-        dl.synchronous = false
-        Td.send(dl) { }
+        if (requestedThumbs.add(file.id)) {
+            val dl = TdApi.DownloadFile().apply {
+                fileId = file.id
+                priority = 8
+                offset = 0
+                limit = 0
+                synchronous = false
+            }
+            Td.send(dl) { obj ->
+                val f = obj as? TdApi.File
+                if (f != null && f.local != null && f.local.isDownloadingCompleted && !f.local.path.isNullOrEmpty()) {
+                    thumbPathByFileId[f.id] = f.local.path
+                    refreshVisibleThumb(f.id)
+                }
+            }
+        }
         return null
     }
 
-    private fun bindThumb(holder: MediaVH, item: Media.Item) {
-        val path = requestThumb(item)
-        val thumbDim = if (Prefs.hqThumbs(this)) 360 else 220
-        if (path != null) {
-            Glide.with(this)
-                .load(File(path))
-                .override(thumbDim, thumbDim)
-                .centerCrop()
-                .diskCacheStrategy(DiskCacheStrategy.RESOURCE)
-                .into(holder.image)
-        } else {
-            // instant minithumbnail while full thumb downloads
-            val mini = when {
-                item.photo != null -> item.photo.minithumbnail
-                item.video != null -> item.video.minithumbnail
-                item.animation != null -> item.animation.minithumbnail
-                else -> null
+    private fun refreshVisibleThumb(fileId: Int) {
+        for (i in 0 until recycler.childCount) {
+            val pos = recycler.getChildAdapterPosition(recycler.getChildAt(i))
+            if (pos in displayRows.indices) {
+                val row = displayRows[pos]
+                if (row is GalleryRow.MediaCell && row.item.thumbFile()?.id == fileId) {
+                    adapter.notifyItemChanged(pos)
+                }
             }
-            val bmp = Td.minithumbnail(mini?.data)
-            if (bmp != null) holder.image.setImageBitmap(bmp)
-            else holder.image.setImageResource(R.color.appThumb)
         }
     }
 
     // ------------------------------------------------------------------
-    // upload into this folder
+    // Batch Actions & Upload
     // ------------------------------------------------------------------
 
     private fun pickFiles() {
@@ -551,6 +981,7 @@ class FolderTabsActivity : AppCompatActivity() {
             type = "*/*"
             putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
         }
+        @Suppress("DEPRECATION")
         startActivityForResult(Intent.createChooser(intent, getString(R.string.pick_media)), 3001)
     }
 
@@ -559,732 +990,756 @@ class FolderTabsActivity : AppCompatActivity() {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == 3001 && resultCode == RESULT_OK) {
             val uris = data?.clipData?.let { cd -> (0 until cd.itemCount).map { cd.getItemAt(it).uri } }
-                ?: listOf(data?.data).filterNotNull()
+                ?: listOfNotNull(data?.data)
             if (uris.isNotEmpty()) {
-                UploadActivity.start(this, ArrayList(uris))
+                UploadActivity.start(this, ArrayList(uris), if (isSaved) 0L else chatId)
             }
         }
     }
 
-    // ------------------------------------------------------------------
-    // file ops used by context sheet + selection bar
-    // ------------------------------------------------------------------
-
-    private fun startDownload(f: TdApi.File) {
-        if (f.local.isDownloadingCompleted || f.local.isDownloadingActive) return
-        val dl = TdApi.DownloadFile()
-        dl.fileId = f.id
-        dl.priority = 16
-        dl.offset = 0
-        dl.limit = 0
-        dl.synchronous = false
-        Td.send(dl) { }
-    }
-
-    private fun saveToDownloads(path: String, name: String): Boolean {
-        return try {
-            val values = android.content.ContentValues().apply {
-                put(android.provider.MediaStore.Downloads.DISPLAY_NAME, name)
-                put(android.provider.MediaStore.Downloads.MIME_TYPE,
-                    FileTypeIcons.mimeFor(name).takeIf { it != "*/*" } ?: "application/octet-stream")
-            }
-            val uri = contentResolver.insert(
-                android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values
-            ) ?: return false
-            contentResolver.openOutputStream(uri)?.use { out ->
-                File(path).inputStream().use { it.copyTo(out) }
-            } ?: return false
-            true
-        } catch (_: Exception) {
-            false
+    private fun batchToggleFavoriteSelected() {
+        val targets = filteredMediaList.filter { selected.contains(it.messageId) }
+        if (targets.isEmpty()) return
+        val allAlreadyFav = targets.all { Prefs.isFavorite(this, chatId, it.messageId) }
+        val newFav = !allAlreadyFav
+        for (it in targets) {
+            Prefs.setFavorite(this, chatId, it.messageId, newFav)
         }
-    }
-
-    /** FileProvider URI covering TDLib storage too (falls back to cache copy). */
-    private fun shareableUri(path: String, displayName: String?): Uri {
-        val f = File(path)
-        return try {
-            FileProvider.getUriForFile(this, "$packageName.fileprovider", f)
-        } catch (_: Exception) {
-            val dir = File(cacheDir, "share").apply { mkdirs() }
-            val target = File(dir, displayName ?: f.name)
-            try {
-                if (!target.exists() || target.length() != f.length()) {
-                    f.inputStream().use { input -> target.outputStream().use { input.copyTo(it) } }
-                }
-                FileProvider.getUriForFile(this, "$packageName.fileprovider", target)
-            } catch (_: Exception) {
-                FileProvider.getUriForFile(this, "$packageName.fileprovider", f)
-            }
-        }
-    }
-
-    private fun cleanShareDir() {
-        try {
-            val dir = File(cacheDir, "share")
-            val cutoff = System.currentTimeMillis() - 24L * 60 * 60 * 1000
-            dir.listFiles()?.forEach { if (it.lastModified() < cutoff) it.delete() }
-        } catch (_: Exception) {}
-    }
-
-    private fun saveSingle(item: Media.Item) {
-        val f = item.mainFile() ?: return
-        val name = item.fileName() ?: "telecloud_file"
-        if (f.local.isDownloadingCompleted) {
-            val ok = saveToDownloads(f.local.path, name)
-            Toast.makeText(this,
-                if (ok) R.string.saved_to_downloads else R.string.err_td, Toast.LENGTH_SHORT).show()
-        } else {
-            pendingSaves[f.id] = name
-            startDownload(f)
-            Toast.makeText(this, R.string.wait_download, Toast.LENGTH_SHORT).show()
-        }
-    }
-
-    private fun saveSelected() {
-        val list = synchronized(displayItems) {
-            displayItems.filter { it.messageId in selected }
-        }
-        if (list.isEmpty()) return
-        var queued = 0
-        var saved = 0
-        for (item in list) {
-            val f = item.mainFile() ?: continue
-            val name = item.fileName() ?: "telecloud_file"
-            if (f.local.isDownloadingCompleted) {
-                if (saveToDownloads(f.local.path, name)) saved++
-            } else {
-                pendingSaves[f.id] = name
-                startDownload(f)
-                queued++
-            }
-        }
+        PremiumToast.make(
+            this,
+            if (newFav) R.string.added_favorite else R.string.removed_favorite,
+            Toast.LENGTH_SHORT
+        ).show()
         exitSelection()
-        val msg = when {
-            saved > 0 && queued > 0 -> getString(R.string.saved_n_fmt, saved) +
-                " + " + getString(R.string.preparing_share)
-            saved > 0 -> getString(R.string.saved_n_fmt, saved)
-            queued > 0 -> getString(R.string.preparing_share)
-            else -> getString(R.string.nothing_saved)
-        }
-        Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
+        if (favoritesMode) rebuildDisplay() else adapter.notifyDataSetChanged()
     }
 
-    private fun shareSingle(item: Media.Item) {
-        val f = item.mainFile() ?: return
-        if (f.local.isDownloadingCompleted) {
-            launchShare(listOf(f.local.path to (item.fileName() ?: "file")))
-        } else {
-            val batch = PendingShare()
-            batch.waiting.add(f.id)
-            pendingShares[f.id] = batch
-            startDownload(f)
-            Toast.makeText(this, R.string.wait_download, Toast.LENGTH_SHORT).show()
+    private fun batchForwardSelected() {
+        val targets = filteredMediaList.filter { selected.contains(it.messageId) }
+        if (targets.isEmpty()) return
+        val folders = Prefs.folders(this)
+        val dests = mutableListOf<Pair<Long, String>>()
+        val savedId = Td.savedChatId()
+        if (chatId != savedId) dests.add(Pair(savedId, getString(R.string.saved_messages)))
+        for (f in folders) {
+            if (f.chatId != chatId) dests.add(Pair(f.chatId, f.title))
         }
-    }
-
-    private fun shareSelected() {
-        val list = synchronized(displayItems) {
-            displayItems.filter { it.messageId in selected }
-        }
-        if (list.isEmpty()) return
-        val batch = PendingShare()
-        var ready = 0
-        for (item in list) {
-            val f = item.mainFile() ?: continue
-            if (f.local.isDownloadingCompleted) {
-                batch.files.add(f.local.path to (item.fileName() ?: "file"))
-                ready++
-            } else {
-                batch.waiting.add(f.id)
-                pendingShares[f.id] = batch
-                startDownload(f)
-            }
-        }
-        exitSelection()
-        if (batch.waiting.isEmpty()) {
-            launchShare(batch)
-        } else {
-            Toast.makeText(this, R.string.preparing_share, Toast.LENGTH_SHORT).show()
-        }
-    }
-
-    private fun launchShare(batch: PendingShare) {
-        if (batch.files.isEmpty()) {
-            Toast.makeText(this, R.string.nothing_saved, Toast.LENGTH_SHORT).show()
+        if (dests.isEmpty()) {
+            PremiumToast.make(this, R.string.no_other_folders, Toast.LENGTH_SHORT).show()
             return
         }
-        launchShare(batch.files)
-    }
-
-    private fun launchShare(filesIn: List<Pair<String, String>>) {
-        if (filesIn.isEmpty()) {
-            Toast.makeText(this, R.string.nothing_saved, Toast.LENGTH_SHORT).show()
-            return
-        }
-        cleanShareDir()
-        val files = filesIn.take(SHARE_CAP)
-        val uris = ArrayList<Uri>(files.size)
-        for ((path, name) in files) uris.add(shareableUri(path, name))
-        val intent = if (uris.size == 1) {
-            Intent(Intent.ACTION_SEND).apply {
-                type = FileTypeIcons.mimeFor(files[0].second)
-                putExtra(Intent.EXTRA_STREAM, uris[0])
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        val modeOpts = listOf(
+            PremiumSheet.OptionItem("Send to Telegram User", "Search by phone number or @username", "✈️"),
+            PremiumSheet.OptionItem(getString(R.string.forward_to_folder), "Keep originals in current folder", "📤"),
+            PremiumSheet.OptionItem(getString(R.string.move_to_folder), "Move & delete from current folder", "📦")
+        )
+        PremiumSheet.showOptions(this, "Send, Copy or Move", "${targets.size} selected item(s)", "📁", modeOpts) { modeIdx ->
+            if (modeIdx == 0) {
+                val targetIds = targets.map { it.messageId }.toLongArray()
+                exitSelection()
+                TelegramUserSendHelper.promptAndSend(this, chatId, targetIds, "${targetIds.size} file(s)")
+                return@showOptions
             }
-        } else {
-            Intent(Intent.ACTION_SEND_MULTIPLE).apply {
-                type = "*/*"
-                putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(uris))
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            }
-        }
-        try {
-            if (uris.size == SHARE_CAP && filesIn.size > SHARE_CAP) {
-                Toast.makeText(this, getString(R.string.share_ready_capped, SHARE_CAP),
-                    Toast.LENGTH_SHORT).show()
-            }
-            startActivity(Intent.createChooser(intent, getString(R.string.share)))
-        } catch (_: Exception) {
-            Toast.makeText(this, R.string.err_td, Toast.LENGTH_SHORT).show()
-        }
-    }
-
-    private fun deleteSingle(item: Media.Item) {
-        AlertDialog.Builder(this)
-            .setTitle(R.string.delete)
-            .setMessage(getString(R.string.delete_file_q, item.fileName() ?: ""))
-            .setPositiveButton(R.string.delete) { _, _ ->
-                Td.send(TdApi.DeleteMessages().apply {
-                    chatId = this@FolderTabsActivity.chatId
-                    messageIds = longArrayOf(item.messageId)
-                    revoke = true
-                }) { obj ->
-                    runOnUiThread {
-                        if (obj is TdApi.Error) {
-                            Toast.makeText(this, R.string.err_td, Toast.LENGTH_SHORT).show()
-                        } else {
-                            synchronized(items) { items.removeAll { it.messageId == item.messageId } }
-                            rebuildRows()
-                            adapter.notifyDataSetChanged()
-                            checkEmpty()
-                        }
+            val isMove = modeIdx == 2
+            PremiumSheet.showOptions(
+                this,
+                if (isMove) getString(R.string.move_to_folder) else getString(R.string.forward_to_folder),
+                "${targets.size} selected item(s)",
+                if (isMove) "📦" else "📤",
+                dests.map { PremiumSheet.OptionItem(it.second, null, "📁") }
+            ) { which ->
+                val destId = dests[which].first
+                val destName = dests[which].second
+                val targetIds = targets.map { it.messageId }.toLongArray()
+                exitSelection()
+                Thread {
+                    val req = TdApi.ForwardMessages().apply {
+                        this.chatId = destId
+                        this.fromChatId = this@FolderTabsActivity.chatId
+                        this.messageIds = targetIds
+                        this.sendCopy = true
                     }
-                }
-            }
-            .setNegativeButton(R.string.cancel, null)
-            .show()
-    }
-
-    private fun deleteSelected() {
-        val ids = selected.toLongArray()
-        if (ids.isEmpty()) return
-        AlertDialog.Builder(this)
-            .setTitle(R.string.delete)
-            .setMessage(getString(R.string.delete_selected_q, ids.size))
-            .setPositiveButton(R.string.delete) { _, _ ->
-                Td.send(TdApi.DeleteMessages().apply {
-                    chatId = this@FolderTabsActivity.chatId
-                    messageIds = ids
-                    revoke = true
-                }) { obj ->
+                    val res = Td.sendSync(req, 30)
+                    if (isMove && res != null && res !is TdApi.Error) {
+                        Td.sendSync(TdApi.DeleteMessages().apply {
+                            this.chatId = this@FolderTabsActivity.chatId
+                            this.messageIds = targetIds
+                            this.revoke = true
+                        }, 20)
+                    }
                     runOnUiThread {
-                        if (obj is TdApi.Error) {
-                            Toast.makeText(this, R.string.err_td, Toast.LENGTH_SHORT).show()
+                        if (isFinishing || isDestroyed) return@runOnUiThread
+                        if (res is TdApi.Error) {
+                            PremiumToast.make(this, res.message ?: getString(R.string.err_td), Toast.LENGTH_SHORT).show()
                         } else {
-                            val n = ids.size
-                            synchronized(items) {
-                                val gone = ids.toHashSet()
-                                items.removeAll { it.messageId in gone }
+                            if (isMove) {
+                                val idSet = targetIds.toHashSet()
+                                rawItems.removeAll { it.messageId in idSet }
+                                rebuildDisplay()
+                                PremiumToast.make(this, getString(R.string.moved_done, destName), Toast.LENGTH_SHORT).show()
+                            } else {
+                                PremiumToast.make(this, getString(R.string.forwarded_done, destName), Toast.LENGTH_SHORT).show()
                             }
-                            exitSelection()
-                            rebuildRows()
-                            adapter.notifyDataSetChanged()
-                            checkEmpty()
-                            Toast.makeText(this, getString(R.string.deleted_n_fmt, n),
-                                Toast.LENGTH_SHORT).show()
                         }
                     }
+                }.start()
+            }
+        }
+    }
+
+    private fun batchDownloadSelected() {
+        val targets = filteredMediaList.filter { selected.contains(it.messageId) }
+        if (targets.isEmpty()) return
+        PremiumToast.make(this, getString(R.string.batch_download_started, targets.size), Toast.LENGTH_SHORT).show()
+        exitSelection()
+        Thread {
+            var saved = 0
+            val total = targets.size
+            for ((index, item) in targets.withIndex()) {
+                val f = item.mainFile() ?: continue
+                DownloadTracker.begin(this, f.id, item.fileName(), item.sizeBytes(), index, total)
+                val done = Td.downloadFileBlocking(chatId, item.messageId, f.id, 180)
+                val path = done?.local?.path
+                val ok = !path.isNullOrEmpty() && saveToDeviceStorage(item, File(path))
+                if (ok) saved++
+                DownloadTracker.finish(this, f.id, ok, item.fileName(), saved, showDoneNotif = (index == total - 1))
+            }
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                PremiumToast.make(this, getString(R.string.batch_download_done, saved), Toast.LENGTH_LONG).show()
+            }
+        }.start()
+    }
+
+    private fun saveToDeviceStorage(item: Media.Item, src: File): Boolean {
+        return try {
+            val name = item.fileName()
+            val mime = item.mimeType()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val (collection, relPath) = when {
+                    item.isPhoto -> MediaStore.Images.Media.EXTERNAL_CONTENT_URI to "${Environment.DIRECTORY_PICTURES}/TeleCloud"
+                    item.isVideo -> MediaStore.Video.Media.EXTERNAL_CONTENT_URI to "${Environment.DIRECTORY_MOVIES}/TeleCloud"
+                    item.isAudio -> MediaStore.Audio.Media.EXTERNAL_CONTENT_URI to "${Environment.DIRECTORY_MUSIC}/TeleCloud"
+                    else -> MediaStore.Downloads.EXTERNAL_CONTENT_URI to "${Environment.DIRECTORY_DOWNLOADS}/TeleCloud"
                 }
+                val values = ContentValues().apply {
+                    put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+                    put(MediaStore.MediaColumns.MIME_TYPE, mime)
+                    put(MediaStore.MediaColumns.RELATIVE_PATH, relPath)
+                }
+                val uri = contentResolver.insert(collection, values) ?: return false
+                contentResolver.openOutputStream(uri)?.use { out ->
+                    src.inputStream().use { it.copyTo(out) }
+                }
+                true
+            } else {
+                @Suppress("DEPRECATION")
+                val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "TeleCloud")
+                dir.mkdirs()
+                val dst = File(dir, name)
+                src.inputStream().use { inp -> FileOutputStream(dst).use { out -> inp.copyTo(out) } }
+                true
             }
-            .setNegativeButton(R.string.cancel, null)
-            .show()
+        } catch (_: Exception) { false }
     }
 
-    private fun openWithItem(item: Media.Item) {
-        val f = item.mainFile() ?: return
-        if (f.local.isDownloadingCompleted) {
-            showOpenWithSheet(f.local.path, item.fileName())
-        } else {
-            pendingOpenWithFileId = f.id
-            pendingOpenWithName = item.fileName()
-            startDownload(f)
-            Toast.makeText(this, R.string.wait_download, Toast.LENGTH_SHORT).show()
-        }
-    }
-
-    // ------------------------------------------------------------------
-    // premium sheets: open-with / context / details
-    // ------------------------------------------------------------------
-
-    private fun showOpenWithSheet(path: String, displayName: String?) {
-        val mime = FileTypeIcons.mimeFor(displayName)
-        val uri = shareableUri(path, displayName)
-        val viewIntent = Intent(Intent.ACTION_VIEW).apply {
-            setDataAndType(uri, mime)
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        }
-
-        val pm = packageManager
-        val apps = try {
-            pm.queryIntentActivities(viewIntent, 0)
-        } catch (_: Exception) { emptyList() }
-        val self = packageName
-        val matches = apps.filter { it.activityInfo.packageName != self }
-            .distinctBy { it.activityInfo.packageName }
-
-        val sheet = BottomSheetDialog(this, R.style.Theme_TeleCloud)
-        val v = layoutInflater.inflate(R.layout.sheet_open_with, null as ViewGroup?)
-        sheet.setContentView(v)
-        sheet.behavior.peekHeight = resources.displayMetrics.heightPixels / 2 + 200
-        cleanShareDir()
-        sheet.show()
-
-        val icon = v.findViewById<ImageView>(R.id.owFileIcon)
-        icon.setImageResource(FileTypeIcons.iconFor(displayName))
-        icon.setColorFilter(FileTypeIcons.tintFor(this, displayName))
-        icon.background = FileTypeIcons.iconBackground(this, displayName)
-        v.findViewById<TextView>(R.id.owFileName).text = displayName ?: "file"
-
-        val grid = v.findViewById<android.widget.GridLayout>(R.id.owGrid)
-        val empty = v.findViewById<TextView>(R.id.owEmpty)
-        val more = v.findViewById<TextView>(R.id.owMore)
-        grid.removeAllViews()
-
-        if (matches.isEmpty()) empty.visibility = View.VISIBLE
-        val density = resources.displayMetrics.density
-        for (ai in matches.take(11)) {
-            val tile = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER_HORIZONTAL
-                setPadding((6 * density).toInt(), (10 * density).toInt(), (6 * density).toInt(), (4 * density).toInt())
-            }
-            val img = ImageView(this).apply {
-                layoutParams = LinearLayout.LayoutParams((48 * density).toInt(), (48 * density).toInt())
-                setImageDrawable(ai.loadIcon(pm))
-                background = ContextCompat.getDrawable(this@FolderTabsActivity, R.drawable.bg_app_tile)
-                val pad = (10 * density).toInt()
-                setPadding(pad, pad, pad, pad)
-                clipToOutline = true
-            }
-            val label = TextView(this).apply {
-                text = ai.loadLabel(pm)
-                textSize = 10f
-                maxLines = 2
-                gravity = Gravity.CENTER
-                setTextColor(ContextCompat.getColor(this@FolderTabsActivity, R.color.appTextSecondary))
-                setPadding(0, (5 * density).toInt(), 0, 0)
-            }
-            tile.addView(img)
-            tile.addView(label, LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-            ))
-            tile.setOnClickListener {
-                sheet.dismiss()
-                try {
-                    val intent = Intent(Intent.ACTION_VIEW).apply {
-                        setDataAndType(uri, mime)
-                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                        setPackage(ai.activityInfo.packageName)
+    private fun batchDeleteSelected() {
+        val idsToDelete = selected.toLongArray()
+        if (idsToDelete.isEmpty()) return
+        val doPermanent = {
+            Td.send(TdApi.DeleteMessages().apply {
+                this.chatId = this@FolderTabsActivity.chatId
+                this.messageIds = idsToDelete
+                this.revoke = true
+            }) { obj ->
+                runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    if (obj is TdApi.Error) {
+                        PremiumToast.make(this, R.string.err_td, Toast.LENGTH_SHORT).show()
+                    } else {
+                        val delSet = idsToDelete.toHashSet()
+                        rawItems.removeAll { delSet.contains(it.messageId) }
+                        exitSelection()
+                        rebuildDisplay()
                     }
-                    grantUriPermission(ai.activityInfo.packageName, uri,
-                        Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                    startActivity(intent)
-                } catch (_: Exception) {
-                    Toast.makeText(this, R.string.no_app_open, Toast.LENGTH_SHORT).show()
                 }
             }
-            val lp = android.widget.GridLayout.LayoutParams()
-            lp.width = 0
-            lp.columnSpec = android.widget.GridLayout.spec(
-                android.widget.GridLayout.UNDEFINED, 1, android.widget.GridLayout.FILL, 1f)
-            grid.addView(tile, lp)
         }
-
-        more.setOnClickListener {
-            sheet.dismiss()
-            try {
-                startActivity(Intent.createChooser(viewIntent, displayName ?: getString(R.string.open_with)))
-            } catch (_: Exception) {
-                Toast.makeText(this, R.string.no_app_open, Toast.LENGTH_SHORT).show()
+        if (trashMode) {
+            PremiumSheet.showOptions(
+                this,
+                getString(R.string.recycle_bin_title),
+                getString(R.string.batch_delete_q, idsToDelete.size),
+                "🗑️",
+                listOf(
+                    PremiumSheet.OptionItem(getString(R.string.restore_from_trash), "Move back to Saved Messages", "♻️"),
+                    PremiumSheet.OptionItem(getString(R.string.delete_permanently), "Cannot be undone", "🗑️", isDanger = true)
+                )
+            ) { which ->
+                if (which == 0) {
+                    Thread {
+                        val ok = TrashHelper.restoreFromTrash(this, 0L, idsToDelete)
+                        runOnUiThread {
+                            if (isFinishing || isDestroyed) return@runOnUiThread
+                            if (ok) {
+                                val delSet = idsToDelete.toHashSet()
+                                rawItems.removeAll { delSet.contains(it.messageId) }
+                                exitSelection()
+                                rebuildDisplay()
+                                PremiumToast.make(this, R.string.restored_toast, Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    }.start()
+                } else {
+                    doPermanent()
+                }
+            }
+        } else {
+            PremiumSheet.showOptions(
+                this,
+                getString(R.string.delete),
+                getString(R.string.batch_delete_q, idsToDelete.size),
+                "🗑️",
+                listOf(
+                    PremiumSheet.OptionItem(getString(R.string.move_to_trash), "Keep for 30 days in Recycle Bin", "♻️"),
+                    PremiumSheet.OptionItem(getString(R.string.delete_permanently), "Delete immediately from Telegram", "🗑️", isDanger = true)
+                )
+            ) { which ->
+                if (which == 0) {
+                    Thread {
+                        val ok = TrashHelper.moveToTrash(this, chatId, idsToDelete)
+                        runOnUiThread {
+                            if (isFinishing || isDestroyed) return@runOnUiThread
+                            if (ok) {
+                                val delSet = idsToDelete.toHashSet()
+                                rawItems.removeAll { delSet.contains(it.messageId) }
+                                exitSelection()
+                                rebuildDisplay()
+                                PremiumToast.make(this, R.string.moved_to_trash_toast, Toast.LENGTH_SHORT).show()
+                            } else {
+                                doPermanent()
+                            }
+                        }
+                    }.start()
+                } else {
+                    doPermanent()
+                }
             }
         }
     }
 
-    /** One tappable row inside a premium action sheet. */
-    private fun actionRow(iconRes: Int, title: String, value: String? = null,
-                          tint: Int? = null, onClick: (() -> Unit)? = null): View {
-        val v = layoutInflater.inflate(R.layout.item_action_row, null)
-        v.findViewById<ImageView>(R.id.rowIcon).apply {
-            setImageResource(iconRes)
-            setColorFilter(tint ?: ContextCompat.getColor(this@FolderTabsActivity, R.color.primary))
-        }
-        v.findViewById<TextView>(R.id.rowTitle).text = title
-        value?.let { v.findViewById<TextView>(R.id.rowValue).text = it }
-        if (onClick != null) v.setOnClickListener { onClick() }
-        return v
-    }
-
-    private fun sheetHeader(v: View, item: Media.Item, sub: String) {
-        val icon = v.findViewById<ImageView>(R.id.actionHeadIcon)
-        icon.setImageResource(FileTypeIcons.iconFor(item.fileName()))
-        icon.setColorFilter(FileTypeIcons.tintFor(this, item.fileName()))
-        icon.background = FileTypeIcons.iconBackground(this, item.fileName())
-        v.findViewById<TextView>(R.id.actionHeadTitle).text = item.fileName() ?: "file"
-        v.findViewById<TextView>(R.id.actionHeadSub).text = sub
-    }
-
-    private fun showContextSheet(item: Media.Item) {
-        performHapticSafe()
-        val sheet = BottomSheetDialog(this, R.style.Theme_TeleCloud)
-        val v = layoutInflater.inflate(R.layout.sheet_actions, null as ViewGroup?)
-        sheet.setContentView(v)
-        sheet.behavior.peekHeight = resources.displayMetrics.heightPixels / 2
-        sheet.show()
-
-        val f = item.mainFile()
-        sheetHeader(v, item, Media.formatBytes(item.sizeBytes()) +
-            (if (f != null && f.local.isDownloadingCompleted) "" else " • " + getString(R.string.preparing_share)))
-
-        val rowsBox = v.findViewById<LinearLayout>(R.id.actionRows)
-        rowsBox.addView(actionRow(R.drawable.ic_view, getString(R.string.ctx_view)) {
-            sheet.dismiss(); openViewerFor(item)
-        })
-        rowsBox.addView(actionRow(R.drawable.ic_open_with, getString(R.string.ctx_open_with)) {
-            sheet.dismiss(); openWithItem(item)
-        })
-        rowsBox.addView(actionRow(R.drawable.ic_info, getString(R.string.ctx_details)) {
-            sheet.dismiss(); showInfoSheet(item)
-        })
-        rowsBox.addView(actionRow(R.drawable.ic_download, getString(R.string.ctx_save)) {
-            sheet.dismiss(); saveSingle(item)
-        })
-        rowsBox.addView(actionRow(R.drawable.ic_share, getString(R.string.ctx_share)) {
-            sheet.dismiss(); shareSingle(item)
-        })
-        rowsBox.addView(actionRow(R.drawable.ic_select_all, getString(R.string.ctx_select)) {
-            sheet.dismiss()
-            selectionMode = true
-            selected.clear()
-            selected.add(item.messageId)
-            notifySelection()
-            adapter.notifyDataSetChanged()
-        })
-        rowsBox.addView(actionRow(R.drawable.ic_delete, getString(R.string.ctx_delete),
-            tint = ContextCompat.getColor(this, R.color.cat_album)) {
-            sheet.dismiss(); deleteSingle(item)
-        })
-    }
-
-    private fun showInfoSheet(item: Media.Item) {
-        val sheet = BottomSheetDialog(this, R.style.Theme_TeleCloud)
-        val v = layoutInflater.inflate(R.layout.sheet_actions, null as ViewGroup?)
-        sheet.setContentView(v)
-        sheet.behavior.peekHeight = resources.displayMetrics.heightPixels / 2
-        sheet.show()
-
-        sheetHeader(v, item, FileTypeIcons.mimeOf(item))
-
-        val rowsBox = v.findViewById<LinearLayout>(R.id.actionRows)
-        val labelColor = ContextCompat.getColor(this, R.color.appTextSecondary)
-        fun infoRow(title: String, value: String) =
-            actionRow(R.drawable.ic_info, title, value, tint = labelColor)
-        rowsBox.addView(infoRow(getString(R.string.info_name), item.fileName() ?: "—"))
-        rowsBox.addView(infoRow(getString(R.string.info_type), FileTypeIcons.mimeOf(item)))
-        rowsBox.addView(infoRow(getString(R.string.info_size), Media.formatBytes(item.sizeBytes())))
-        // resolution
-        val res = when {
-            item.photo != null -> item.photo.sizes.lastOrNull()?.let { "${it.width}×${it.height}" }
-            item.video != null -> "${item.video.width}×${item.video.height}"
-            item.animation != null -> "${item.animation.width}×${item.animation.height}"
-            else -> null
-        }
-        if (res != null) rowsBox.addView(infoRow(getString(R.string.info_res), res))
-        // duration
-        val dur = when {
-            item.video != null -> item.video.duration
-            item.animation != null -> item.animation.duration
-            item.audio != null -> item.audio.duration
-            item.voice != null -> item.voice.duration
-            else -> 0
-        }
-        if (dur > 0) rowsBox.addView(infoRow(getString(R.string.info_dur), Media.formatDuration(dur)))
-        rowsBox.addView(infoRow(getString(R.string.info_date), Media.formatDate(item.date)))
-        if (item.albumId != 0L) {
-            val n = synchronized(items) { items.count { it.albumId == item.albumId } }
-            rowsBox.addView(infoRow(getString(R.string.info_album), getString(R.string.n_files_fmt, n)))
-        }
-        // quick actions at the bottom of the details sheet
-        rowsBox.addView(actionRow(R.drawable.ic_open_with, getString(R.string.ctx_open_with)) {
-            sheet.dismiss(); openWithItem(item)
-        })
+    private fun promptMergeSplitParts(item: Media.Item) {
+        val orig = LargeFileSplitter.originalNameFromPart(item.fileName()) ?: return
+        val matching = rawItems.filter { LargeFileSplitter.originalNameFromPart(it.fileName()) == orig }
+            .sortedBy { LargeFileSplitter.partNumberFromName(it.fileName()) }
+        PremiumSheet.showConfirm(
+            this,
+            getString(R.string.merge_split_title),
+            getString(R.string.merge_split_msg, orig, matching.size),
+            "🧩",
+            getString(R.string.merge_now),
+            isDanger = false
+        ) {
+                PremiumToast.make(this, "Downloading & merging ${matching.size} parts…", Toast.LENGTH_LONG).show()
+                Thread {
+                    try {
+                        val ready = mutableListOf<Pair<Int, java.io.File>>()
+                        for (m in matching) {
+                            val partNum = LargeFileSplitter.partNumberFromName(m.fileName())
+                            var lp = m.mainFile()?.local?.path
+                            if (lp.isNullOrEmpty() || !java.io.File(lp).exists()) {
+                                val dlReq = TdApi.DownloadFile().apply {
+                                    fileId = m.mainFile()?.id ?: 0
+                                    priority = 32
+                                    offset = 0
+                                    limit = 0
+                                    synchronous = true
+                                }
+                                val dl = Td.cast<TdApi.File>(Td.sendSync(dlReq, 600))
+                                lp = dl?.local?.path
+                            }
+                            if (!lp.isNullOrEmpty() && java.io.File(lp).exists()) {
+                                ready.add(Pair(partNum, java.io.File(lp)))
+                            }
+                        }
+                        if (ready.size != matching.size) {
+                            runOnUiThread { if (!isFinishing && !isDestroyed) PremiumToast.make(this, "Some split parts could not be downloaded", Toast.LENGTH_LONG).show() }
+                            return@Thread
+                        }
+                        val out = LargeFileSplitter.mergePartsToDownloads(orig, ready)
+                        runOnUiThread {
+                            if (isFinishing || isDestroyed) return@runOnUiThread
+                            PremiumToast.make(this, "Merged to Downloads/TeleCloud/${out.name}", Toast.LENGTH_LONG).show()
+                        }
+                    } catch (e: Exception) {
+                        runOnUiThread { if (!isFinishing && !isDestroyed) PremiumToast.make(this, "Merge failed: ${e.message}", Toast.LENGTH_LONG).show() }
+                    }
+                }.start()
+            }
     }
 
     // ------------------------------------------------------------------
-    // view holders (activity level — Kotlin forbids nested classes in inner)
+
+    private fun rebuildAlbumSizeMap(list: List<Media.Item>) {
+        albumSizeMap.clear()
+        for (it in list) {
+            if (it.albumId != 0L) {
+                albumSizeMap[it.albumId] = (albumSizeMap[it.albumId] ?: 0) + 1
+            }
+        }
+    }
+
+    // Adapter (Date Headers + Flagship Gallery Grid Cells)
     // ------------------------------------------------------------------
 
-    abstract class VH(v: View) : RecyclerView.ViewHolder(v) {
-        open val selectBox: View? = v.findViewById(R.id.selectBox)
-        open val selectCheck: View? = v.findViewById(R.id.selectCheck)
+
+
+    /** Auto-discovered #Hashtag filter chips from captions (v28.0). */
+    private fun renderSmartTagChips() {
+        val scroll = findViewById<View>(R.id.tagFilterScroll) ?: return
+        val row = findViewById<LinearLayout>(R.id.tagFilterRow) ?: return
+        if (trashMode || selectionMode) {
+            scroll.visibility = View.GONE
+            return
+        }
+        val tagRegex = Regex("#[A-Za-z0-9_]+")
+        val tagCounts = LinkedHashMap<String, Int>()
+        for (it in rawItems) {
+            if (it.caption.isBlank()) continue
+            val seen = HashSet<String>()
+            for (m in tagRegex.findAll(it.caption)) {
+                val t = m.value
+                if (t.startsWith("#sub_", ignoreCase = true)) continue
+                if (seen.add(t.lowercase())) {
+                    tagCounts[t] = (tagCounts[t] ?: 0) + 1
+                }
+            }
+        }
+        if (tagCounts.isEmpty()) {
+            scroll.visibility = View.GONE
+            return
+        }
+        row.removeAllViews()
+        val dp = resources.displayMetrics.density
+        val itemsList = mutableListOf<Pair<String?, String>>(null to "🏷️ All Tags")
+        tagCounts.entries.sortedByDescending { it.value }.take(12).forEach { (tag, cnt) ->
+            itemsList.add(tag to "$tag ($cnt)")
+        }
+        for ((tagVal, label) in itemsList) {
+            val active = activeTagFilter.equals(tagVal, ignoreCase = true) || (tagVal == null && activeTagFilter == null)
+            val chip = TextView(this).apply {
+                text = label
+                textSize = 11.5f
+                setTypeface(null, if (active) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
+                setTextColor(if (active) Color.WHITE else Color.parseColor("#B3FFFFFF"))
+                setBackgroundResource(if (active) R.drawable.bg_chip_active else R.drawable.bg_chip)
+                setPadding((12 * dp).toInt(), (6 * dp).toInt(), (12 * dp).toInt(), (6 * dp).toInt())
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { marginEnd = (7 * dp).toInt() }
+                setOnClickListener {
+                    activeTagFilter = tagVal
+                    rebuildDisplay()
+                }
+            }
+            UiPolish.attachSpringPress(chip, 0.95f)
+            row.addView(chip)
+        }
+        scroll.visibility = View.VISIBLE
     }
 
-    class MediaVH(v: View) : VH(v) {
-        val image: ImageView = v.findViewById(R.id.thumb)
-        val videoBadge: View = v.findViewById(R.id.videoBadge)
-        val duration: TextView = v.findViewById(R.id.durationText)
-        val countBadge: TextView = v.findViewById(R.id.countBadge)
-        val collapseChip: TextView = v.findViewById(R.id.collapseChip)
+    /** Curated horizontal Memories & Highlights story strip (v27.0). */
+    private fun renderMemoriesStrip() {
+        val scroll = findViewById<View>(R.id.memoriesStripScroll) ?: return
+        val row = findViewById<LinearLayout>(R.id.memoriesStripRow) ?: return
+        if (trashMode || selectionMode || searchQuery.isNotBlank() || selectedDayKey != null) {
+            scroll.visibility = View.GONE
+            return
+        }
+        val photos = rawItems.filter { it.isPhoto || it.isImageDocument }
+        if (photos.size < 4) {
+            scroll.visibility = View.GONE
+            return
+        }
+
+        val stories = mutableListOf<Triple<String, String, List<Media.Item>>>()
+        val nowCal = java.util.Calendar.getInstance()
+        val todayM = nowCal.get(java.util.Calendar.MONTH)
+        val todayD = nowCal.get(java.util.Calendar.DAY_OF_MONTH)
+
+        val onThisDay = photos.filter {
+            if (it.date <= 0) false else {
+                val c = java.util.Calendar.getInstance().apply { timeInMillis = it.date * 1000L }
+                c.get(java.util.Calendar.MONTH) == todayM && c.get(java.util.Calendar.DAY_OF_MONTH) == todayD
+            }
+        }
+        if (onThisDay.isNotEmpty()) {
+            stories.add(Triple("✨ On This Day", "${onThisDay.size} photos", onThisDay))
+        }
+
+        val recent = photos.take(15)
+        stories.add(Triple("🔥 Highlights", "${recent.size} recent", recent))
+
+        val monthFmt = java.text.SimpleDateFormat("MMM yyyy", java.util.Locale.getDefault())
+        val byMonth = photos.filter { it.date > 0 }.groupBy {
+            monthFmt.format(java.util.Date(it.date * 1000L))
+        }.maxByOrNull { it.value.size }
+        if (byMonth != null && byMonth.value.size >= 3) {
+            stories.add(Triple("📅 ${byMonth.key}", "${byMonth.value.size} shots", byMonth.value))
+        }
+
+        val favSet = Prefs.favoriteIdsForChat(this, chatId)
+        val favPhotos = photos.filter { favSet.contains(it.messageId) }
+        if (favPhotos.isNotEmpty()) {
+            stories.add(Triple("⭐ Favorites", "${favPhotos.size} starred", favPhotos))
+        }
+
+        row.removeAllViews()
+        val dp = resources.displayMetrics.density
+        val palette = intArrayOf(0xFF2AABEE.toInt(), 0xFF8B5CF6.toInt(), 0xFF00D4A8.toInt(), 0xFFF59E0B.toInt())
+
+        for ((idx, story) in stories.withIndex()) {
+            val (title, sub, list) = story
+            val accent = palette[idx % palette.size]
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setBackgroundResource(R.drawable.bg_glass_card)
+                setPadding((13 * dp).toInt(), (9 * dp).toInt(), (13 * dp).toInt(), (9 * dp).toInt())
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { marginEnd = (8 * dp).toInt() }
+            }
+            card.addView(TextView(this).apply {
+                text = title
+                textSize = 12.5f
+                setTypeface(null, android.graphics.Typeface.BOLD)
+                setTextColor(Color.WHITE)
+            })
+            card.addView(TextView(this).apply {
+                text = sub
+                textSize = 11f
+                setTypeface(null, android.graphics.Typeface.BOLD)
+                setTextColor(accent)
+            })
+            card.setOnClickListener {
+                val idsArr = list.map { it.messageId }.toLongArray()
+                val chatArr = list.map { if (it.chatId != 0L) it.chatId else chatId }.toLongArray()
+                val i = Intent(this, ViewerActivity::class.java).apply {
+                    putExtra("chatId", chatId)
+                    putExtra("startId", idsArr.first())
+                    putExtra("ids", idsArr)
+                    putExtra("chatIds", chatArr)
+                }
+                startActivity(i)
+            }
+            UiPolish.attachSpringPress(card, 0.95f)
+            row.addView(card)
+        }
+        scroll.visibility = if (stories.isNotEmpty()) View.VISIBLE else View.GONE
     }
 
-    class DocVH(v: View) : VH(v) {
-        val icon: ImageView = v.findViewById(R.id.fileIcon)
-        val name: TextView = v.findViewById(R.id.fileName)
-        val collapseChip: TextView = v.findViewById(R.id.collapseChip)
-    }
+    inner class GalleryAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
 
-    class StackVH(v: View) : VH(v) {
-        val cover: ImageView = v.findViewById(R.id.stackCover)
-        val docIcon: ImageView = v.findViewById(R.id.stackDocIcon)
-        val count: TextView = v.findViewById(R.id.stackCount)
-    }
+        private val TYPE_HEADER = 0
+        private val TYPE_CELL = 1
+        private val TYPE_ALBUM_HEADER = 2
 
-    // ------------------------------------------------------------------
-    // adapter
-    // ------------------------------------------------------------------
+        inner class HeaderVH(v: View) : RecyclerView.ViewHolder(v) {
+            val title: TextView = v.findViewById(R.id.dateHeaderTitle)
+            val count: TextView = v.findViewById(R.id.dateHeaderCount)
+        }
 
-    inner class MediaAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+        inner class AlbumHeaderVH(v: View) : RecyclerView.ViewHolder(v) {
+            val title: TextView = v.findViewById(R.id.albumHeaderTitle)
+            val selectBtn: TextView = v.findViewById(R.id.albumSelectAllBtn)
+            val downloadBtn: TextView = v.findViewById(R.id.albumDownloadAllBtn)
+            val collapseBtn: TextView = v.findViewById(R.id.albumCollapseBtn)
+        }
 
-        override fun getItemViewType(position: Int): Int = when (rows[position]) {
-            is Row.Stack -> 2
-            is Row.Doc -> 1
-            else -> 0
+        inner class CellVH(v: View) : RecyclerView.ViewHolder(v) {
+            init {
+                val r = 6f * v.resources.displayMetrics.density
+                v.clipToOutline = true
+                v.outlineProvider = object : ViewOutlineProvider() {
+                    override fun getOutline(view: View, outline: android.graphics.Outline) {
+                        outline.setRoundRect(0, 0, view.width, view.height, r)
+                    }
+                }
+            }
+            val image: ImageView = v.findViewById(R.id.thumb)
+            val offlineDot: View = v.findViewById(R.id.offlineDot)
+            val starBadge: View = v.findViewById(R.id.starBadge)
+            val videoBadge: View = v.findViewById(R.id.videoBadge)
+            val duration: TextView = v.findViewById(R.id.durationText)
+            val gifBadge: View = v.findViewById(R.id.gifBadge)
+            val extBadge: TextView = v.findViewById(R.id.extBadge)
+            val albumBadge: View = v.findViewById(R.id.albumBadge)
+            val albumCount: TextView = v.findViewById(R.id.albumCount)
+            val docOverlay: View = v.findViewById(R.id.docOverlay)
+            val docName: TextView = v.findViewById(R.id.docName)
+            val docSize: TextView = v.findViewById(R.id.docSize)
+            val selectBox: View = v.findViewById(R.id.selectBox)
+            val selectCheck: View = v.findViewById(R.id.selectCheck)
+            val selectOverlay: View = v.findViewById(R.id.selectOverlay)
+        }
+
+        override fun getItemViewType(position: Int) = when (displayRows[position]) {
+            is GalleryRow.DateHeader -> TYPE_HEADER
+            is GalleryRow.AlbumHeader -> TYPE_ALBUM_HEADER
+            is GalleryRow.MediaCell -> TYPE_CELL
         }
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
             return when (viewType) {
-                2 -> StackVH(layoutInflater.inflate(R.layout.item_album_stack, parent, false))
-                1 -> DocVH(layoutInflater.inflate(R.layout.item_file, parent, false))
-                else -> MediaVH(layoutInflater.inflate(R.layout.item_media, parent, false))
+                TYPE_HEADER -> HeaderVH(layoutInflater.inflate(R.layout.item_date_header, parent, false))
+                TYPE_ALBUM_HEADER -> AlbumHeaderVH(layoutInflater.inflate(R.layout.item_album_header, parent, false))
+                else -> CellVH(layoutInflater.inflate(R.layout.item_media, parent, false))
             }
         }
 
-        override fun getItemCount() = rows.size
+        override fun getItemCount() = displayRows.size
 
-        fun updateProgress(fileId: Int, pct: Int) {
-            // lightweight: refresh visible children only (low RAM)
-            val rv = findViewById<RecyclerView>(R.id.mediaRecycler)
-            for (i in 0 until rv.childCount) {
-                val pos = rv.getChildAdapterPosition(rv.getChildAt(i))
-                if (pos < 0 || pos >= rows.size) continue
-                val row = rows[pos]
-                val it = (row as? Row.Doc)?.item ?: continue
-                val f = it.mainFile()
-                if (f != null && f.id == fileId) {
-                    rv.getChildViewHolder(rv.getChildAt(i))?.let { vh ->
-                        (vh as? DocVH)?.name?.text = "${it.fileName()} · $pct%"
+        override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
+            when (val row = displayRows[position]) {
+                is GalleryRow.DateHeader -> {
+                    val h = holder as HeaderVH
+                    h.title.text = row.label
+                    h.count.text = getString(R.string.items_count, row.count)
+                    // Tapping a date header during multi-select toggles all items on that date!
+                    h.itemView.setOnClickListener {
+                        if (!selectionMode) return@setOnClickListener
+                        val dayIds = filteredMediaList.filter { it.dayKey() == row.dayKey }.map { it.messageId }
+                        val allSelected = dayIds.isNotEmpty() && dayIds.all { selected.contains(it) }
+                        if (allSelected) selected.removeAll(dayIds.toSet()) else selected.addAll(dayIds)
+                        if (selected.isEmpty()) exitSelection() else updateSelectionUi()
+                        adapter.notifyDataSetChanged()
                     }
                 }
-            }
-        }
-
-        override fun onBindViewHolder(holderIn: RecyclerView.ViewHolder, position: Int) {
-            val row = rows[position]
-            when {
-                holderIn is MediaVH && row is Row.Cell -> {
-                    val item = row.item
-                    // square cell
-                    val side = lm.width / lm.spanCount
-                    holderIn.image.layoutParams.height = side
-
-                    bindThumb(holderIn, item)
-
-                    holderIn.videoBadge.visibility = if (item.isVideo) View.VISIBLE else View.GONE
-                    if (item.isVideo) {
-                        val dur = item.video?.duration ?: item.animation?.duration ?: 0
-                        holderIn.duration.text = Media.formatDuration(dur)
+                is GalleryRow.AlbumHeader -> {
+                    val h = holder as AlbumHeaderVH
+                    h.title.text = "Gallery  •  ${row.count} items"
+                    val collapseAction = View.OnClickListener {
+                        expandedAlbumIds.remove(row.albumId)
+                        rebuildDisplay()
                     }
-
-                    // album count badge when this tile sits inside a visible album run
-                    val hasAlbumNeighbors = item.albumId != 0L &&
-                        (position > 0 && rows[position - 1] is Row.Cell && (rows[position - 1] as Row.Cell).item.albumId == item.albumId ||
-                         position < rows.size - 1 && rows[position + 1] is Row.Cell && (rows[position + 1] as Row.Cell).item.albumId == item.albumId)
-                    holderIn.countBadge.visibility = if (hasAlbumNeighbors) View.VISIBLE else View.GONE
-                    if (hasAlbumNeighbors) {
-                        val run = synchronized(items) { items.count { it.albumId == item.albumId } }
-                        holderIn.countBadge.text = getString(R.string.n_files_fmt, run)
-                    }
-
-                    holderIn.collapseChip.visibility = if (row.collapseFor != null) View.VISIBLE else View.GONE
-                    if (row.collapseFor != null) {
-                        holderIn.collapseChip.text = getString(R.string.n_files_fmt, synchronized(items) { items.count { it.albumId == row.collapseFor } })
-                        holderIn.collapseChip.setOnClickListener { v ->
-                            collapseAlbum(row.collapseFor)
-                        }
-                    }
-
-                    bindSelection(holderIn, item)
-                    holderIn.itemView.setOnClickListener {
-                        if (selectionMode) toggleSelect(item, position)
-                        else openViewerFor(item)
-                    }
-                    holderIn.itemView.setOnLongClickListener {
-                        if (!selectionMode) showContextSheet(item)
-                        true
-                    }
-                }
-                holderIn is DocVH && row is Row.Doc -> {
-                    val item = row.item
-                    val tint = FileTypeIcons.tintFor(this@FolderTabsActivity, item.fileName())
-                    holderIn.icon.setImageResource(FileTypeIcons.iconFor(item.fileName()))
-                    holderIn.icon.clearColorFilter()
-                    holderIn.icon.setColorFilter(tint)
-                    holderIn.name.text = item.fileName() ?: "file"
-
-                    holderIn.collapseChip.visibility = if (row.collapseFor != null) View.VISIBLE else View.GONE
-                    if (row.collapseFor != null) {
-                        holderIn.collapseChip.text = getString(R.string.n_files_fmt, synchronized(items) { items.count { it.albumId == row.collapseFor } })
-                        holderIn.collapseChip.setOnClickListener { v ->
-                            collapseAlbum(row.collapseFor)
-                        }
-                    }
-
-                    bindSelection(holderIn, item)
-                    holderIn.itemView.setOnClickListener {
-                        if (selectionMode) toggleSelect(item, position)
-                        else openViewerFor(item)
-                    }
-                    holderIn.itemView.setOnLongClickListener {
-                        if (!selectionMode) showContextSheet(item)
-                        true
-                    }
-                }
-                holderIn is StackVH && row is Row.Stack -> {
-                    val members = row.members
-                    val cover = members.firstOrNull()
-                    val side = lm.width / lm.spanCount
-                    holderIn.itemView.layoutParams.height = side
-                    holderIn.itemView.requestLayout()
-
-                    if (cover != null && !cover.isDocument) {
-                        holderIn.cover.visibility = View.VISIBLE
-                        holderIn.docIcon.visibility = View.GONE
-                        val path = requestThumb(cover)
-                        val thumbDim = if (Prefs.hqThumbs(this@FolderTabsActivity)) 360 else 220
-                        if (path != null) {
-                            Glide.with(this@FolderTabsActivity)
-                                .load(File(path))
-                                .override(thumbDim, thumbDim)
-                                .centerCrop()
-                                .diskCacheStrategy(DiskCacheStrategy.RESOURCE)
-                                .into(holderIn.cover)
-                        } else {
-                            val mini = cover.photo?.minithumbnail ?: cover.video?.minithumbnail
-                            val bmp = Td.minithumbnail(mini?.data)
-                            if (bmp != null) holderIn.cover.setImageBitmap(bmp)
-                            else holderIn.cover.setImageResource(R.color.appThumb)
-                        }
-                    } else if (cover != null) {
-                        holderIn.cover.visibility = View.GONE
-                        holderIn.docIcon.visibility = View.VISIBLE
-                        val tint = FileTypeIcons.tintFor(this@FolderTabsActivity, cover.fileName())
-                        holderIn.docIcon.setImageResource(FileTypeIcons.iconFor(cover.fileName()))
-                        holderIn.docIcon.setColorFilter(tint)
-                    }
-
-                    holderIn.count.text = getString(R.string.n_files_fmt, members.size)
-
-                    holderIn.itemView.setOnClickListener {
-                        performHapticSafe()
-                        expandAlbum(cover?.albumId ?: 0L)
-                    }
-                    holderIn.itemView.setOnLongClickListener {
-                        if (!selectionMode) {
-                            performHapticSafe()
+                    h.collapseBtn.setOnClickListener(collapseAction)
+                    h.itemView.setOnClickListener(collapseAction)
+                    h.selectBtn.setOnClickListener {
+                        val ids = filteredMediaList.filter { it.albumId == row.albumId }.map { it.messageId }
+                        if (ids.isNotEmpty()) {
                             selectionMode = true
-                            selected.clear()
-                            for (m in members) selected.add(m.messageId)
-                            notifySelection()
+                            val allSel = ids.all { selected.contains(it) }
+                            if (allSel) selected.removeAll(ids.toSet()) else selected.addAll(ids)
+                            if (selected.isEmpty()) exitSelection() else updateSelectionUi()
                             adapter.notifyDataSetChanged()
-                            true
-                        } else false
+                        }
+                    }
+                    h.downloadBtn.setOnClickListener {
+                        val ids = filteredMediaList.filter { it.albumId == row.albumId }.map { it.messageId }
+                        if (ids.isNotEmpty()) {
+                            selected.clear()
+                            selected.addAll(ids)
+                            selectionMode = true
+                            batchDownloadSelected()
+                        }
+                    }
+                }
+                is GalleryRow.MediaCell -> {
+                    val h = holder as CellVH
+                    val item = row.item
+                    val side = (recycler.width / lm.spanCount).coerceAtLeast(140)
+                    h.image.layoutParams.height = side
+
+                    val path = resolveThumbPath(item)
+                    val thumbDim = if (Prefs.hqThumbs(this@FolderTabsActivity)) 380 else 240
+                    if (path != null) {
+                        val mini = Td.minithumbnail(item.miniBytes())
+                        val req = Glide.with(this@FolderTabsActivity)
+                            .load(File(path))
+                            .override(thumbDim, thumbDim)
+                            .centerCrop()
+                            .diskCacheStrategy(DiskCacheStrategy.AUTOMATIC)
+                            .dontAnimate()
+                        if (mini != null) {
+                            req.thumbnail(Glide.with(this@FolderTabsActivity).load(mini).centerCrop().override(48, 48))
+                                .into(h.image)
+                        } else {
+                            req.placeholder(R.color.thumb_placeholder).into(h.image)
+                        }
+                    } else {
+                        val bmp = Td.minithumbnail(item.miniBytes())
+                        if (bmp != null) h.image.setImageBitmap(bmp)
+                        else h.image.setImageResource(R.color.thumb_placeholder)
+                    }
+
+                    // GIF vs Video duration badge
+                    if (item.isGif) {
+                        h.videoBadge.visibility = View.GONE
+                        h.gifBadge.visibility = View.VISIBLE
+                    } else if (item.isVideo) {
+                        h.gifBadge.visibility = View.GONE
+                        h.videoBadge.visibility = View.VISIBLE
+                        h.duration.text = Media.formatDuration(item.durationSec())
+                    } else {
+                        h.videoBadge.visibility = View.GONE
+                        h.gifBadge.visibility = View.GONE
+                    }
+
+                    // Extension badge for docs/audio vs album badge for photos
+                    val showDoc = item.isDocument || item.isAudio
+                    h.docOverlay.visibility = if (showDoc) View.VISIBLE else View.GONE
+                    if (showDoc) {
+                        h.docName.text = item.fileName()
+                        h.docSize.text = Media.formatBytes(item.sizeBytes())
+                        val ext = item.fileExtension()
+                        h.extBadge.visibility = if (ext.isNotEmpty()) View.VISIBLE else View.GONE
+                        h.extBadge.text = ext
+                        h.albumBadge.visibility = View.GONE
+                    } else {
+                        h.extBadge.visibility = View.GONE
+                        if (row.albumTotal > 1) {
+                            h.albumBadge.visibility = View.VISIBLE
+                            h.albumCount.text = "${row.albumIndex}/${row.albumTotal}"
+                        } else if (item.albumId != 0L) {
+                            val count = albumSizeMap[item.albumId] ?: 1
+                            if (count > 1) {
+                                h.albumBadge.visibility = View.VISIBLE
+                                h.albumCount.text = if (count > 99) "99+" else count.toString()
+                            } else {
+                                h.albumBadge.visibility = View.GONE
+                            }
+                        } else {
+                            h.albumBadge.visibility = View.GONE
+                        }
+                    }
+
+                    // Favorite star & offline dot
+                    val isFav = Prefs.isFavorite(this@FolderTabsActivity, chatId, item.messageId)
+                    h.starBadge.visibility = if (isFav && !showDoc) View.VISIBLE else View.GONE
+                    h.offlineDot.visibility = if (!selectionMode && item.isCachedLocally()) View.VISIBLE else View.GONE
+
+                    // Selection state (for collapsed albums, reflects full album selection)
+                    val isCollapsedAlbum = item.albumId != 0L && (albumSizeMap[item.albumId] ?: 1) > 1 && row.albumTotal == 0
+                    val albumMemberIds = if (isCollapsedAlbum) {
+                        filteredMediaList.filter { it.albumId == item.albumId }.map { it.messageId }
+                    } else emptyList()
+                    val isSel = if (isCollapsedAlbum && albumMemberIds.isNotEmpty()) {
+                        albumMemberIds.all { selected.contains(it) }
+                    } else {
+                        selected.contains(item.messageId)
+                    }
+                    h.selectBox.visibility = if (selectionMode) View.VISIBLE else View.GONE
+                    h.selectCheck.visibility = if (isSel) View.VISIBLE else View.INVISIBLE
+                    h.selectOverlay.visibility = if (selectionMode && isSel) View.VISIBLE else View.GONE
+                    if (selectionMode) {
+                        // Keep circular check style; highlight via overlay + stroke
+                        h.selectBox.setBackgroundResource(R.drawable.bg_select_circle)
+                        if (isSel) {
+                            h.selectBox.background?.setTint(0xFF2AABEE.toInt())
+                        } else {
+                            h.selectBox.background?.setTint(0x88000000.toInt())
+                        }
+                    }
+
+                    h.itemView.setOnClickListener {
+                        if (selectionMode) {
+                            if (isCollapsedAlbum && albumMemberIds.isNotEmpty()) {
+                                if (isSel) selected.removeAll(albumMemberIds.toSet()) else selected.addAll(albumMemberIds)
+                            } else {
+                                if (isSel) selected.remove(item.messageId) else selected.add(item.messageId)
+                            }
+                            if (selected.isEmpty()) exitSelection() else updateSelectionUi()
+                            adapter.notifyItemChanged(position)
+                        } else {
+                            when {
+                                item.isAudio -> {
+                                    val audioItems = filteredMediaList.filter { it.isAudio }
+                                    val tracks = MusicQueueManager.tracksFromMediaItems(itemChatByMsgId[item.messageId] ?: chatId, audioItems)
+                                    val startIdx = audioItems.indexOfFirst { it.messageId == item.messageId }.coerceAtLeast(0)
+                                    MusicQueueManager.playQueue(this@FolderTabsActivity, tracks, startIdx)
+                                }
+                                LargeFileSplitter.isSplitPartName(item.fileName()) -> {
+                                    promptMergeSplitParts(item)
+                                }
+                                item.albumId != 0L && (albumSizeMap[item.albumId] ?: 1) > 1 && row.albumTotal == 0 -> {
+                                    // Expand Telegram album right in-place inside Cloud Gallery
+                                    expandedAlbumIds.add(item.albumId)
+                                    rebuildDisplay()
+                                }
+                                row.albumTotal > 1 && item.albumId != 0L -> {
+                                    // Open full screen scoped strictly to this album's items
+                                    val albumIds = filteredMediaList
+                                        .filter { it.albumId == item.albumId }
+                                        .map { it.messageId }
+                                        .toLongArray()
+                                    openViewer(item.messageId, customIds = albumIds, albumScoped = true)
+                                }
+                                else -> openViewer(item.messageId)
+                            }
+                        }
+                    }
+                    h.itemView.setOnLongClickListener {
+                        if (!selectionMode) {
+                            selectionMode = true
+                            dragSelectActive = true
+                            selected.clear()
+                            if (isCollapsedAlbum && albumMemberIds.isNotEmpty()) {
+                                selected.addAll(albumMemberIds)
+                            } else {
+                                selected.add(item.messageId)
+                            }
+                            updateSelectionUi()
+                            adapter.notifyDataSetChanged()
+                        }
+                        true
                     }
                 }
             }
         }
-
-        private fun bindSelection(holder: VH, item: Media.Item) {
-            holder.selectBox?.visibility = if (selectionMode) View.VISIBLE else View.GONE
-            holder.selectCheck?.visibility = if (selected.contains(item.messageId)) View.VISIBLE else View.INVISIBLE
-            if (selectionMode) holder.selectBox?.setBackgroundColor(
-                if (selected.contains(item.messageId)) 0xCC2AABEE.toInt() else 0x66000000
-            )
-        }
-
-        private fun toggleSelect(item: Media.Item, position: Int) {
-            if (selected.contains(item.messageId)) selected.remove(item.messageId)
-            else selected.add(item.messageId)
-            if (selected.isEmpty()) exitSelection()
-            else notifySelection()
-            adapter.notifyItemChanged(position)
-        }
     }
 
-    private fun performHapticSafe() {
-        if (Prefs.haptics(this)) {
-            try { window.decorView.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY) } catch (_: Exception) {}
-        }
-    }
-
-    /**
-     * Open the premium viewer on the FLAT display list (album members
-     * included, current sort + search order), so prev/next keeps working.
-     */
-    private fun openViewerFor(item: Media.Item) {
-        val ids = synchronized(displayItems) { displayItems.map { it.messageId }.toLongArray() }
+    private fun openViewer(startMsgId: Long, customIds: LongArray? = null, albumScoped: Boolean = false) {
+        val ids = customIds ?: filteredMediaList.map { it.messageId }.toLongArray()
         startActivity(Intent(this, ViewerActivity::class.java).apply {
-            putExtra("chatId", chatId)
-            putExtra("startId", item.messageId)
+            putExtra("chatId", itemChatByMsgId[startMsgId] ?: chatId)
+            putExtra("startId", startMsgId)
             putExtra("ids", ids)
             putExtra("tab", currentTab?.name ?: "")
+            putExtra("albumScoped", albumScoped)
         })
     }
 
-    private fun notifySelection() {
-        selectionBar.visibility = if (selectionMode) View.VISIBLE else View.GONE
-        selCount.text = getString(R.string.selected_count, selected.size)
-        findViewById<TextView>(R.id.folderTitle).text =
-            if (selected.isEmpty()) title_ else getString(R.string.selected_count, selected.size)
+    private fun updateSelectionUi() {
+        val chosenPhotos = filteredMediaList.count { selected.contains(it.messageId) && (it.isPhoto || it.isImageDocument) }
+        val showCompare = selectionMode && selected.size == 2 && chosenPhotos == 2 && !trashMode
+        val showCollage = selectionMode && selected.size in 2..4 && chosenPhotos == selected.size && !trashMode
+        findViewById<View>(R.id.selComparePill)?.visibility = if (showCompare) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.selCollagePill)?.visibility = if (showCollage) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.selSmartActionsRow)?.visibility = if (showCompare || showCollage) View.VISIBLE else View.GONE
+        selectionBar.visibility = View.VISIBLE
+        selCountText.text = getString(R.string.selected_count, selected.size)
     }
 
     private fun exitSelection() {
         selectionMode = false
         selected.clear()
-        notifySelection()
-        rebuildRows()
+        selectionBar.visibility = View.GONE
         adapter.notifyDataSetChanged()
     }
 
+    @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
         if (selectionMode) {
             exitSelection()
-            return
+        } else if (expandedAlbumIds.isNotEmpty()) {
+            expandedAlbumIds.clear()
+            rebuildDisplay()
+        } else if (searchBar.visibility == View.VISIBLE) {
+            toggleSearch()
+        } else {
+            @Suppress("DEPRECATION")
+            super.onBackPressed()
         }
-        if (searchBar.visibility == View.VISIBLE) {
-            searchBar.visibility = View.GONE
-            clearSearch()
-            return
-        }
-        super.onBackPressed()
     }
 }

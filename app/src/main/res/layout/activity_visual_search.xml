@@ -1,0 +1,338 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/vsRoot"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="@color/app_bg">
+
+    <!-- Dedicated Top App Bar -->
+    <LinearLayout
+        android:id="@+id/vsToolbar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingStart="6dp"
+        android:paddingEnd="12dp"
+        android:paddingTop="8dp"
+        android:paddingBottom="8dp"
+        android:background="#0E1623">
+
+        <ImageButton
+            android:id="@+id/vsBack"
+            android:layout_width="42dp"
+            android:layout_height="42dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:src="@drawable/ic_back"
+            app:tint="#F8FAFC"
+            android:padding="9dp"
+            android:contentDescription="@string/back" />
+
+        <ImageView
+            android:id="@+id/vsQueryThumb"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:layout_marginStart="2dp"
+            android:layout_marginEnd="10dp"
+            android:scaleType="centerCrop"
+            android:background="@drawable/bg_pill_chip"
+            android:contentDescription="Query photo" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical"
+            android:layout_marginEnd="8dp">
+
+            <TextView
+                android:id="@+id/vsTitle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Visual Search"
+                android:textSize="15.5sp"
+                android:textStyle="bold"
+                android:textColor="#F8FAFC"
+                android:maxLines="1"
+                android:ellipsize="end" />
+
+            <TextView
+                android:id="@+id/vsUrlSub"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="yandex.com"
+                android:textSize="11.5sp"
+                android:textColor="#8FA0B8"
+                android:maxLines="1"
+                android:ellipsize="end" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/vsAttachBtn"
+            android:layout_width="wrap_content"
+            android:layout_height="34dp"
+            android:gravity="center"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:text="⚡ Attach"
+            android:textSize="12sp"
+            android:textStyle="bold"
+            android:textColor="#0B111A"
+            android:background="@drawable/bg_btn_accent" />
+    </LinearLayout>
+
+    <!-- 4-Engine Switcher Strip -->
+    <HorizontalScrollView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:scrollbars="none"
+        android:background="#0E1623"
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp"
+        android:paddingBottom="8dp">
+
+        <LinearLayout
+            android:id="@+id/vsEngineGroup"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal" />
+    </HorizontalScrollView>
+
+    <!-- Determinate Load Progress -->
+    <ProgressBar
+        android:id="@+id/vsProgress"
+        style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent"
+        android:layout_height="3dp"
+        android:max="100"
+        android:progressTint="#38BDF8"
+        android:progressBackgroundTint="#1E293B" />
+
+    <!-- WebView + Cloud Download / Staging Overlay -->
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <WebView
+            android:id="@+id/vsWeb"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+
+        <!-- Status Hint Pill (dismissible) -->
+        <LinearLayout
+            android:id="@+id/vsStatusBanner"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom"
+            android:layout_margin="10dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:paddingStart="12dp"
+            android:paddingEnd="8dp"
+            android:paddingTop="8dp"
+            android:paddingBottom="8dp"
+            android:background="@drawable/bg_surface_card"
+            android:elevation="6dp">
+
+            <TextView
+                android:id="@+id/vsStatusText"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Auto-attaching photo… or tap ⚡ Attach anytime"
+                android:textColor="#CBD5E1"
+                android:textSize="12sp" />
+
+            <TextView
+                android:id="@+id/vsStatusDismiss"
+                android:layout_width="28dp"
+                android:layout_height="28dp"
+                android:gravity="center"
+                android:text="✕"
+                android:textColor="#94A3B8"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- Premium Frosted Auto-Attach Loading Overlay (v34.0) -->
+        <LinearLayout
+            android:id="@+id/vsLoadingOverlay"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="vertical"
+            android:gravity="center"
+            android:padding="24dp"
+            android:background="#EE0B111A"
+            android:clickable="true"
+            android:focusable="true"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:maxWidth="310dp"
+                android:orientation="vertical"
+                android:gravity="center_horizontal"
+                android:padding="22dp"
+                android:background="@drawable/bg_home_summary_premium">
+
+                <FrameLayout
+                    android:layout_width="86dp"
+                    android:layout_height="86dp">
+
+                    <ImageView
+                        android:id="@+id/vsLoadingThumb"
+                        android:layout_width="70dp"
+                        android:layout_height="70dp"
+                        android:layout_gravity="center"
+                        android:scaleType="centerCrop"
+                        android:background="@null"
+                        android:contentDescription="Query preview" />
+
+                    <ProgressBar
+                        android:layout_width="86dp"
+                        android:layout_height="86dp"
+                        android:layout_gravity="center"
+                        android:indeterminateTint="#38BDF8" />
+                </FrameLayout>
+
+                <TextView
+                    android:id="@+id/vsLoadingText"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:text="Auto-Attaching Photo…"
+                    android:textColor="#F8FAFC"
+                    android:textSize="15.5sp"
+                    android:textStyle="bold"
+                    android:gravity="center" />
+
+                <TextView
+                    android:id="@+id/vsLoadingSub"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="5dp"
+                    android:text="Preparing high-clarity photo &amp; matching visually"
+                    android:textColor="#94A3B8"
+                    android:textSize="12sp"
+                    android:gravity="center" />
+
+                <ProgressBar
+                    android:id="@+id/vsLoadingBar"
+                    style="?android:attr/progressBarStyleHorizontal"
+                    android:layout_width="match_parent"
+                    android:layout_height="6dp"
+                    android:layout_marginTop="16dp"
+                    android:indeterminate="true"
+                    android:indeterminateTint="#38BDF8"
+                    android:progressDrawable="@drawable/bg_progress_modern" />
+
+                <TextView
+                    android:id="@+id/vsLoadingSkip"
+                    android:layout_width="wrap_content"
+                    android:layout_height="32dp"
+                    android:layout_marginTop="14dp"
+                    android:gravity="center"
+                    android:paddingStart="14dp"
+                    android:paddingEnd="14dp"
+                    android:background="@drawable/bg_pill_dark"
+                    android:text="Show Page"
+                    android:textColor="#94A3B8"
+                    android:textSize="11.5sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+        </LinearLayout>
+    </FrameLayout>
+
+    <!-- Dedicated Bottom Browser Toolbar -->
+    <LinearLayout
+        android:id="@+id/vsBottomBar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingStart="10dp"
+        android:paddingEnd="10dp"
+        android:paddingTop="8dp"
+        android:paddingBottom="10dp"
+        android:background="#0E1623">
+
+        <TextView
+            android:id="@+id/vsNavBack"
+            android:layout_width="0dp"
+            android:layout_height="38dp"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="◀"
+            android:textColor="#E2E8F0"
+            android:textSize="16sp"
+            android:background="?attr/selectableItemBackgroundBorderless" />
+
+        <TextView
+            android:id="@+id/vsNavFwd"
+            android:layout_width="0dp"
+            android:layout_height="38dp"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="▶"
+            android:textColor="#E2E8F0"
+            android:textSize="16sp"
+            android:background="?attr/selectableItemBackgroundBorderless" />
+
+        <TextView
+            android:id="@+id/vsNavReload"
+            android:layout_width="0dp"
+            android:layout_height="38dp"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="↻"
+            android:textColor="#E2E8F0"
+            android:textSize="18sp"
+            android:textStyle="bold"
+            android:background="?attr/selectableItemBackgroundBorderless" />
+
+        <TextView
+            android:id="@+id/vsUaToggle"
+            android:layout_width="wrap_content"
+            android:layout_height="34dp"
+            android:gravity="center"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp"
+            android:layout_marginStart="4dp"
+            android:text="🖥 Desk"
+            android:textColor="#CBD5E1"
+            android:textSize="11.5sp"
+            android:textStyle="bold"
+            android:background="@drawable/bg_pill_chip" />
+
+        <TextView
+            android:id="@+id/vsLensBtn"
+            android:layout_width="wrap_content"
+            android:layout_height="34dp"
+            android:gravity="center"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp"
+            android:layout_marginStart="6dp"
+            android:text="✨ Lens"
+            android:textColor="#CBD5E1"
+            android:textSize="11.5sp"
+            android:textStyle="bold"
+            android:background="@drawable/bg_pill_chip" />
+
+        <TextView
+            android:id="@+id/vsExtBrowserBtn"
+            android:layout_width="wrap_content"
+            android:layout_height="34dp"
+            android:gravity="center"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp"
+            android:layout_marginStart="6dp"
+            android:text="🌐"
+            android:textColor="#CBD5E1"
+            android:textSize="13sp"
+            android:background="@drawable/bg_pill_chip" />
+    </LinearLayout>
+</LinearLayout>

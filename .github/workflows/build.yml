@@ -5,6 +5,9 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -18,20 +21,29 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Locate Android SDK build tools
+      - name: Read version
+        id: ver
         run: |
-          echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT"
-          BT=$(ls "$ANDROID_SDK_ROOT/build-tools" | sort -V | tail -1)
-          echo "Using build-tools: $BT"
+          VER=$(grep -oP 'versionName "\K[^"]+' app/build.gradle | head -1)
+          CODE=$(grep -oP 'versionCode \K[0-9]+' app/build.gradle | head -1)
+          echo "ver=$VER" >> "$GITHUB_OUTPUT"
+          echo "code=$CODE" >> "$GITHUB_OUTPUT"
+          echo "TeleCloud v$VER (code $CODE)"
 
-      - name: Decode keystore
+      - name: Restore keystore (secret preferred, committed file as fallback)
         env:
           KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
         run: |
-          echo "$KEYSTORE_B64" | base64 -d > keystore/telegramgallery.keystore
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > keystore/telegramgallery.keystore
+            echo "Keystore decoded from repo secret"
+          else
+            echo "No KEYSTORE_B64 secret — using keystore committed in the repo"
+          fi
           ls -la keystore/
+          [ -s keystore/telegramgallery.keystore ] || { echo "FATAL: keystore missing/empty"; exit 1; }
 
-      - name: Build release APKs
+      - name: Build release APKs (gradle signs v1+v2+v3)
         env:
           KS_PASS: telegramgallery
           KEY_PASS: telegramgallery
@@ -39,31 +51,74 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleRelease --no-daemon
 
-      - name: Zipalign + sign (apksigner v2)
+      - name: Verify signatures + collect APKs
         env:
-          KS_PASS: telegramgallery
+          VER: ${{ steps.ver.outputs.ver }}
         run: |
           BT=$ANDROID_SDK_ROOT/build-tools/34.0.0
           cd app/build/outputs/apk/release
-          for v in arm64-v8a armeabi-v7a; do
-            $BT/zipalign -f -p 4 app-$v-release-unsigned.apk app-$v-aligned.apk
-            $BT/apksigner sign \
-              --ks $GITHUB_WORKSPACE/keystore/telegramgallery.keystore \
-              --ks-key-alias telegramgallery \
-              --ks-pass pass:telegramgallery \
-              --key-pass pass:telegramgallery \
-              --out TeleCloud-3.0-$v-release.apk app-$v-aligned.apk
+          OUT="$GITHUB_WORKSPACE/apks"
+          mkdir -p "$OUT"
+          for f in app-*.apk; do
+            echo "--- $f ---"
+            $BT/apksigner verify --print-certs "$f" | head -3
+            case "$f" in
+              app-arm64-v8a-release.apk)      dst="TeleCloud-$VER-arm64-v8a-release.apk" ;;
+              app-armeabi-v7a-release.apk)    dst="TeleCloud-$VER-armeabi-v7a-release.apk" ;;
+              app-universal-release.apk)      dst="TeleCloud-$VER-universal-release.apk" ;;
+              *) dst="$f" ;;
+            esac
+            cp "$f" "$OUT/$dst"
           done
-          ls -la TeleCloud-*.apk
+          ls -la "$OUT"
 
-      - name: Upload arm64 artifact
+      - name: Prepare source zips
+        env:
+          VER: ${{ steps.ver.outputs.ver }}
+        run: |
+          cd "$GITHUB_WORKSPACE"
+          SRC="TeleCloud-$VER-src"
+          STAGE=$(mktemp -d)
+          tar -cf - \
+            --exclude=.git --exclude=.github --exclude=apks \
+            --exclude=build --exclude=.gradle --exclude=.idea \
+            . | tar -xf - -C "$STAGE"
+          rm -rf "$SRC" && mv "$STAGE" "$SRC"
+          # src-only: no keystore, no libs
+          zip -qr "apks/TeleCloud-$VER-src-only.zip" "$SRC" -x "$SRC/keystore/*" -x "$SRC/app/libs/*"
+          # src-keystore: everything incl. keystore + libs
+          zip -qr "apks/TeleCloud-$VER-src-keystore.zip" "$SRC"
+          ls -la apks/
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VER: ${{ steps.ver.outputs.ver }}
+        run: |
+          TAG="v$VER"
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "Release $TAG exists — replacing"
+            gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag || true
+          fi
+          {
+            echo "## TeleCloud v$VER"
+            echo
+            echo "100% native Android — Telegram TDLib only, no WebView."
+            echo
+            echo "### Downloads"
+            echo "- **arm64-v8a** — modern 64-bit phones (recommended)"
+            echo "- **armeabi-v7a** — older / 32-bit phones"
+            echo "- **universal** — all ABIs in one APK"
+            echo
+            echo "### Source"
+            echo "- \`src-only.zip\` — full source, no keystore/libs"
+            echo "- \`src-keystore.zip\` — full source + keystore + libs"
+          } > body.md
+          gh release create "$TAG" apks/* --repo "$GITHUB_REPOSITORY" --title "TeleCloud $VER" --notes-file body.md
+
+      - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: TeleCloud-3.0-arm64-v8a
-          path: app/build/outputs/apk/release/TeleCloud-3.0-arm64-v8a-release.apk
-
-      - name: Upload armv7 artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: TeleCloud-3.0-armeabi-v7a
-          path: app/build/outputs/apk/release/TeleCloud-3.0-armeabi-v7a-release.apk
+          name: TeleCloud-APKs
+          path: apks/*.apk
+          if-no-files-found: error

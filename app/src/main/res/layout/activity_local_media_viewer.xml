@@ -1,0 +1,417 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/lmvRoot"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#000000">
+
+    <!-- Swipeable Media Pager -->
+    <androidx.viewpager2.widget.ViewPager2
+        android:id="@+id/lmvPager"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+    <!-- Center Floating Gesture / Speed / Aspect HUD Pill -->
+    <TextView
+        android:id="@+id/lmvHudPill"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:background="@drawable/bg_gesture_hud"
+        android:paddingStart="20dp"
+        android:paddingEnd="20dp"
+        android:paddingTop="11dp"
+        android:paddingBottom="11dp"
+        android:textColor="@color/white"
+        android:textSize="15sp"
+        android:textStyle="bold"
+        android:elevation="10dp"
+        android:visibility="gone" />
+
+    <!-- Floating Unlock Pill when Controls Locked -->
+    <TextView
+        android:id="@+id/lmvUnlockBtn"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|end"
+        android:layout_marginTop="42dp"
+        android:layout_marginEnd="14dp"
+        android:background="@drawable/bg_pill_dark"
+        android:paddingStart="14dp"
+        android:paddingEnd="14dp"
+        android:paddingTop="8dp"
+        android:paddingBottom="8dp"
+        android:text="🔒 Unlock"
+        android:textColor="@color/primary"
+        android:textSize="12.5sp"
+        android:textStyle="bold"
+        android:elevation="8dp"
+        android:visibility="gone" />
+
+    <!-- Top Overlay Chrome -->
+    <LinearLayout
+        android:id="@+id/lmvTopBar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:background="@drawable/bg_viewer_gradient_top"
+        android:paddingStart="6dp"
+        android:paddingEnd="10dp"
+        android:paddingTop="12dp"
+        android:paddingBottom="14dp">
+
+        <ImageButton
+            android:id="@+id/lmvBackBtn"
+            android:layout_width="42dp"
+            android:layout_height="42dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:src="@drawable/ic_back"
+            android:tint="@color/white"
+            android:padding="9dp"
+            android:contentDescription="@string/back" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical"
+            android:layout_marginStart="4dp"
+            android:layout_marginEnd="8dp">
+
+            <TextView
+                android:id="@+id/lmvTitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textColor="@color/white"
+                android:textSize="14.5sp"
+                android:textStyle="bold"
+                android:maxLines="1"
+                android:ellipsize="middle" />
+
+            <TextView
+                android:id="@+id/lmvSubtitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textColor="#CCFFFFFF"
+                android:textSize="11.5sp"
+                android:maxLines="1"
+                android:ellipsize="end" />
+        </LinearLayout>
+
+        <!-- Uploaded Status Pill -->
+        <LinearLayout
+            android:id="@+id/lmvUploadedPill"
+            android:layout_width="wrap_content"
+            android:layout_height="28dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:paddingStart="9dp"
+            android:paddingEnd="10dp"
+            android:layout_marginEnd="4dp"
+            android:background="@drawable/bg_pill_dark"
+            android:visibility="gone">
+
+            <ImageView
+                android:layout_width="14dp"
+                android:layout_height="14dp"
+                android:src="@drawable/ic_cloud_done"
+                android:tint="#22C55E"
+                android:contentDescription="@string/local_uploaded_badge" />
+
+            <TextView
+                android:id="@+id/lmvUploadedPillText"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="5dp"
+                android:text="@string/local_uploaded_badge"
+                android:textColor="#22C55E"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <ImageButton
+            android:id="@+id/lmvInfoBtn"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:src="@drawable/ic_info"
+            android:tint="@color/white"
+            android:padding="8dp"
+            android:contentDescription="@string/info" />
+    </LinearLayout>
+
+    <!-- Bottom Overlay Container (Video Seekbar + Pro Tools + Live Upload Progress + Actions) -->
+    <LinearLayout
+        android:id="@+id/lmvBottomWrap"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:orientation="vertical"
+        android:background="@drawable/bg_viewer_gradient_bottom"
+        android:paddingTop="14dp"
+        android:paddingBottom="14dp">
+
+        <!-- Video/Audio Seek Row (cleanly integrated above actions — zero overlap!) -->
+        <LinearLayout
+            android:id="@+id/lmvSeekRow"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:paddingStart="14dp"
+            android:paddingEnd="14dp"
+            android:paddingBottom="6dp"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/lmvTimeCurrent"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="00:00"
+                android:textSize="11.5sp"
+                android:textStyle="bold"
+                android:textColor="@color/white" />
+
+            <SeekBar
+                android:id="@+id/lmvSeekBar"
+                android:layout_width="0dp"
+                android:layout_height="28dp"
+                android:layout_weight="1"
+                android:layout_marginStart="8dp"
+                android:layout_marginEnd="8dp"
+                android:max="1000"
+                android:progressDrawable="@drawable/bg_seekbar_track"
+                android:thumb="@drawable/bg_seekbar_thumb"
+                android:splitTrack="false"
+                android:paddingStart="6dp"
+                android:paddingEnd="6dp" />
+
+            <TextView
+                android:id="@+id/lmvTimeTotal"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="00:00"
+                android:textSize="11.5sp"
+                android:textStyle="bold"
+                android:textColor="#DDFFFFFF" />
+
+            <TextView
+                android:id="@+id/lmvSpeedBtn"
+                android:layout_width="wrap_content"
+                android:layout_height="26dp"
+                android:layout_marginStart="8dp"
+                android:background="@drawable/bg_pill_dark"
+                android:gravity="center"
+                android:paddingStart="8dp"
+                android:paddingEnd="8dp"
+                android:text="1.0×"
+                android:textSize="11sp"
+                android:textStyle="bold"
+                android:textColor="@color/accent" />
+        </LinearLayout>
+
+        <!-- Pro Tools Quick Strip -->
+        <HorizontalScrollView
+            android:id="@+id/lmvProToolsScroll"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:scrollbars="none"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:paddingBottom="8dp"
+            android:clipToPadding="false">
+
+            <LinearLayout
+                android:id="@+id/lmvProToolsRow"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
+
+                <TextView
+                    android:id="@+id/lmvAspectBtn"
+                    android:layout_width="wrap_content"
+                    android:layout_height="32dp"
+                    android:gravity="center"
+                    android:background="@drawable/bg_pill_dark"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
+                    android:layout_marginEnd="6dp"
+                    android:text="📐 Fit"
+                    android:textColor="@color/white"
+                    android:textSize="11.5sp"
+                    android:textStyle="bold"
+                    android:visibility="gone" />
+
+                <TextView
+                    android:id="@+id/lmvSnapBtn"
+                    android:layout_width="wrap_content"
+                    android:layout_height="32dp"
+                    android:gravity="center"
+                    android:background="@drawable/bg_pill_dark"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
+                    android:layout_marginEnd="6dp"
+                    android:text="📸 Snap"
+                    android:textColor="@color/white"
+                    android:textSize="11.5sp"
+                    android:textStyle="bold"
+                    android:visibility="gone" />
+
+                <TextView
+                    android:id="@+id/lmvLockBtn"
+                    android:layout_width="wrap_content"
+                    android:layout_height="32dp"
+                    android:gravity="center"
+                    android:background="@drawable/bg_pill_dark"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
+                    android:layout_marginEnd="6dp"
+                    android:text="🔒 Lock"
+                    android:textColor="@color/white"
+                    android:textSize="11.5sp"
+                    android:textStyle="bold"
+                    android:visibility="gone" />
+
+                <TextView
+                    android:id="@+id/lmvRotateBtn"
+                    android:layout_width="wrap_content"
+                    android:layout_height="32dp"
+                    android:gravity="center"
+                    android:background="@drawable/bg_pill_dark"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
+                    android:layout_marginEnd="6dp"
+                    android:text="🔄 90°"
+                    android:textColor="@color/white"
+                    android:textSize="11.5sp"
+                    android:textStyle="bold"
+                    android:visibility="gone" />
+
+                <TextView
+                    android:id="@+id/lmvSlideshowBtn"
+                    android:layout_width="wrap_content"
+                    android:layout_height="32dp"
+                    android:gravity="center"
+                    android:background="@drawable/bg_pill_dark"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
+                    android:layout_marginEnd="6dp"
+                    android:text="▶ Slideshow"
+                    android:textColor="@color/white"
+                    android:textSize="11.5sp"
+                    android:textStyle="bold"
+                    android:visibility="gone" />
+
+                <TextView
+                    android:id="@+id/lmvPrivacyShareBtn"
+                    android:layout_width="wrap_content"
+                    android:layout_height="32dp"
+                    android:gravity="center"
+                    android:background="@drawable/bg_pill_dark"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
+                    android:layout_marginEnd="6dp"
+                    android:text="🛡️ No-EXIF Share"
+                    android:textColor="#00D4A8"
+                    android:textSize="11.5sp"
+                    android:textStyle="bold"
+                    android:visibility="gone" />
+
+                <TextView
+                    android:id="@+id/lmvMaxBrightBtn"
+                    android:layout_width="wrap_content"
+                    android:layout_height="32dp"
+                    android:gravity="center"
+                    android:background="@drawable/bg_pill_dark"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
+                    android:text="☀️ Max Bright"
+                    android:textColor="@color/white"
+                    android:textSize="11.5sp"
+                    android:textStyle="bold"
+                    android:visibility="gone" />
+            </LinearLayout>
+        </HorizontalScrollView>
+
+        <!-- Live Upload Progress Bar -->
+        <include layout="@layout/layout_live_upload_bar" />
+
+        <!-- Action Row -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:paddingTop="4dp">
+
+            <!-- Primary Upload to Cloud Button -->
+            <LinearLayout
+                android:id="@+id/lmvUploadBtn"
+                android:layout_width="0dp"
+                android:layout_height="42dp"
+                android:layout_weight="1"
+                android:orientation="horizontal"
+                android:gravity="center"
+                android:paddingStart="14dp"
+                android:paddingEnd="14dp"
+                android:background="@drawable/bg_pill_button_primary">
+
+                <ImageView
+                    android:id="@+id/lmvUploadIcon"
+                    android:layout_width="18dp"
+                    android:layout_height="18dp"
+                    android:src="@drawable/ic_cloud_upload"
+                    android:tint="@color/white"
+                    android:contentDescription="@string/upload_to_cloud" />
+
+                <TextView
+                    android:id="@+id/lmvUploadText"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="7dp"
+                    android:text="@string/upload_to_cloud"
+                    android:textColor="@color/white"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <ImageButton
+                android:id="@+id/lmvShareBtn"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
+                android:layout_marginStart="8dp"
+                android:background="@drawable/bg_pill_dark"
+                android:src="@drawable/ic_share"
+                android:tint="@color/white"
+                android:padding="10dp"
+                android:contentDescription="@string/share" />
+
+            <ImageButton
+                android:id="@+id/lmvOpenWithBtn"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
+                android:layout_marginStart="6dp"
+                android:background="@drawable/bg_pill_dark"
+                android:src="@drawable/ic_forward"
+                android:tint="@color/white"
+                android:padding="10dp"
+                android:contentDescription="@string/open_file" />
+
+            <ImageButton
+                android:id="@+id/lmvDeleteBtn"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
+                android:layout_marginStart="6dp"
+                android:background="@drawable/bg_pill_dark"
+                android:src="@drawable/ic_delete"
+                android:tint="#EF4444"
+                android:padding="10dp"
+                android:contentDescription="@string/delete" />
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

@@ -1,21 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Night (dark) overrides for semantic theme colors -->
-    <color name="appBg">#0E1621</color>
-    <color name="appSurface">#17212B</color>
-    <color name="appSurface2">#1E2A36</color>
-    <color name="appDivider">#243242</color>
-    <color name="appTextPrimary">#F2F6FA</color>
-    <color name="appTextSecondary">#8FA3B5</color>
-    <color name="appTextFaint">#80FFFFFF</color>
-    <color name="appIconTint">#F2F6FA</color>
-    <color name="appIconTintSoft">#99FFFFFF</color>
-    <color name="appChipTextOnActive">#0E1621</color>
-    <color name="appOverlayDoc">#B30E1621</color>
-    <color name="appScrim">#E60A0F18</color>
-    <color name="appThumb">#1C2630</color>
-    <color name="appSheet">#17212B</color>
-    <color name="appSheetDivider">#243242</color>
-    <color name="shimmer_base">#1A2530</color>
-    <color name="shimmer_highlight">#2C3E50</color>
+    <color name="thumb_placeholder">#15202B</color>
+    <color name="shimmer_base">#121C28</color>
+    <color name="shimmer_highlight">#243647</color>
+    <color name="app_bg">#0B111A</color>
+    <color name="sheet_nav_bg">#111B27</color>
+    <color name="card_elevated">#151D2A</color>
+    <color name="overlay_scrim">#CC060B12</color>
 </resources>

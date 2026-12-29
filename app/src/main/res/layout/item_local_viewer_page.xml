@@ -1,0 +1,241 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#000000">
+
+    <!-- Pinch-to-Zoom Photo View -->
+    <com.md.clouddrive.ZoomImageView
+        android:id="@+id/lmvZoomImage"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:visibility="gone" />
+
+    <!-- Native Media3 ExoPlayer View for Video & Audio (custom YouTube/MX gestures) -->
+    <FrameLayout
+        android:id="@+id/lmvVideoContainer"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:visibility="gone">
+
+        <androidx.media3.ui.PlayerView
+            android:id="@+id/lmvPlayerView"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            app:use_controller="false"
+            app:resize_mode="fit"
+            app:shutter_background_color="@android:color/black" />
+
+        <!-- Dedicated Gesture Capture Layer (no conflict with PlayerView clicks) -->
+        <View
+            android:id="@+id/lmvTouchLayer"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+
+        <!-- YouTube-style Double-Tap Left Ripple (-10s / -20s...) -->
+        <LinearLayout
+            android:id="@+id/lmvDoubleTapLeft"
+            android:layout_width="124dp"
+            android:layout_height="match_parent"
+            android:layout_gravity="start"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:background="@drawable/bg_double_tap_left"
+            android:visibility="gone">
+            <ImageView
+                android:layout_width="34dp"
+                android:layout_height="34dp"
+                android:src="@drawable/ic_rewind10"
+                android:tint="@color/white" />
+            <TextView
+                android:id="@+id/lmvDoubleTapLeftText"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="-10s"
+                android:textSize="14sp"
+                android:textStyle="bold"
+                android:textColor="@color/white"
+                android:layout_marginTop="4dp" />
+        </LinearLayout>
+
+        <!-- YouTube-style Double-Tap Right Ripple (+10s / +20s...) -->
+        <LinearLayout
+            android:id="@+id/lmvDoubleTapRight"
+            android:layout_width="124dp"
+            android:layout_height="match_parent"
+            android:layout_gravity="end"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:background="@drawable/bg_double_tap_right"
+            android:visibility="gone">
+            <ImageView
+                android:layout_width="34dp"
+                android:layout_height="34dp"
+                android:src="@drawable/ic_forward10"
+                android:tint="@color/white" />
+            <TextView
+                android:id="@+id/lmvDoubleTapRightText"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="+10s"
+                android:textSize="14sp"
+                android:textStyle="bold"
+                android:textColor="@color/white"
+                android:layout_marginTop="4dp" />
+        </LinearLayout>
+
+        <!-- MX Player Pro Left Brightness Vertical Bar -->
+        <LinearLayout
+            android:id="@+id/lmvBrightnessBox"
+            android:layout_width="40dp"
+            android:layout_height="168dp"
+            android:layout_gravity="center_vertical|start"
+            android:layout_marginStart="20dp"
+            android:background="@drawable/bg_viewer_side_bar"
+            android:orientation="vertical"
+            android:gravity="center_horizontal"
+            android:paddingTop="10dp"
+            android:paddingBottom="10dp"
+            android:visibility="gone">
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="☀"
+                android:textSize="13sp"
+                android:textColor="@color/white" />
+            <ProgressBar
+                android:id="@+id/lmvBrightnessBar"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="104dp"
+                android:layout_height="6dp"
+                android:layout_marginTop="52dp"
+                android:rotation="-90"
+                android:max="100"
+                android:progressTint="#FFC107"
+                android:progressBackgroundTint="#33FFFFFF"
+                android:progressDrawable="@drawable/bg_progress_modern" />
+        </LinearLayout>
+
+        <!-- MX Player Pro Right Volume Vertical Bar -->
+        <LinearLayout
+            android:id="@+id/lmvVolumeBox"
+            android:layout_width="40dp"
+            android:layout_height="168dp"
+            android:layout_gravity="center_vertical|end"
+            android:layout_marginEnd="20dp"
+            android:background="@drawable/bg_viewer_side_bar"
+            android:orientation="vertical"
+            android:gravity="center_horizontal"
+            android:paddingTop="10dp"
+            android:paddingBottom="10dp"
+            android:visibility="gone">
+            <ImageView
+                android:layout_width="14dp"
+                android:layout_height="14dp"
+                android:src="@drawable/ic_volume_on"
+                android:tint="@color/white" />
+            <ProgressBar
+                android:id="@+id/lmvVolumeBar"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="104dp"
+                android:layout_height="6dp"
+                android:layout_marginTop="52dp"
+                android:rotation="-90"
+                android:max="100"
+                android:progressTint="@color/primary"
+                android:progressBackgroundTint="#33FFFFFF"
+                android:progressDrawable="@drawable/bg_progress_modern" />
+        </LinearLayout>
+
+        <!-- Center Transport Controls (Rewind 10s / Play-Pause / Forward 10s) -->
+        <LinearLayout
+            android:id="@+id/lmvCenterControls"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+
+            <ImageButton
+                android:id="@+id/lmvBtnRewind"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="@drawable/bg_player_btn"
+                android:padding="12dp"
+                android:src="@drawable/ic_rewind10"
+                android:tint="@color/white"
+                android:contentDescription="-10s" />
+
+            <ImageButton
+                android:id="@+id/lmvBtnPlayPause"
+                android:layout_width="64dp"
+                android:layout_height="64dp"
+                android:layout_marginLeft="20dp"
+                android:layout_marginRight="20dp"
+                android:background="@drawable/bg_player_btn_primary"
+                android:padding="16dp"
+                android:src="@drawable/ic_pause"
+                android:tint="@color/white"
+                android:contentDescription="@string/play"
+                android:elevation="6dp" />
+
+            <ImageButton
+                android:id="@+id/lmvBtnForward"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="@drawable/bg_player_btn"
+                android:padding="12dp"
+                android:src="@drawable/ic_forward10"
+                android:tint="@color/white"
+                android:contentDescription="+10s" />
+        </LinearLayout>
+    </FrameLayout>
+
+    <!-- Audio Visual Overlay Card -->
+    <LinearLayout
+        android:id="@+id/lmvAudioCard"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:orientation="vertical"
+        android:gravity="center"
+        android:padding="32dp"
+        android:visibility="gone">
+
+        <FrameLayout
+            android:layout_width="112dp"
+            android:layout_height="112dp"
+            android:background="@drawable/bg_cat_icon"
+            android:backgroundTint="#26FFB300">
+
+            <ImageView
+                android:layout_width="52dp"
+                android:layout_height="52dp"
+                android:layout_gravity="center"
+                android:src="@drawable/ic_audio"
+                android:tint="#FFB300"
+                android:contentDescription="@string/cat_audio" />
+        </FrameLayout>
+
+        <TextView
+            android:id="@+id/lmvAudioTitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:gravity="center"
+            android:textColor="@color/white"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            android:maxLines="2"
+            android:ellipsize="end" />
+
+        <TextView
+            android:id="@+id/lmvAudioMeta"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:textColor="@color/text_secondary_dark"
+            android:textSize="12.5sp" />
+    </LinearLayout>
+</FrameLayout>

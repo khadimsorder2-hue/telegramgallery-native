@@ -14,40 +14,24 @@
     <color name="grad_mid">#6C5CE7</color>
     <color name="grad_end">#00D4A8</color>
 
-    <!-- Legacy surfaces (kept for reference) -->
+    <!-- Light surfaces -->
     <color name="bg_light">#F6F8FB</color>
     <color name="surface_light">#FFFFFF</color>
     <color name="text_primary_light">#0F1620</color>
     <color name="text_secondary_light">#5A6B7E</color>
     <color name="divider_light">#E8ECF2</color>
-    <color name="bg_dark">#0E1621</color>
-    <color name="surface_dark">#17212B</color>
-    <color name="surface_dark_2">#1E2A36</color>
-    <color name="text_primary_dark">#F2F6FA</color>
-    <color name="text_secondary_dark">#8FA3B5</color>
-    <color name="divider_dark">#243242</color>
+
+    <!-- Dark surfaces - refined for v18.5 (deeper, more premium) -->
+    <color name="bg_dark">#070B12</color>
+    <color name="surface_dark">#0A1018</color>
+    <color name="surface_dark_2">#121A26</color>
+    <color name="text_primary_dark">#F4F7FB</color>
+    <color name="text_secondary_dark">#8B9CB0</color>
+    <color name="divider_dark">#1A2A3C</color>
+
+    <!-- AMOLED -->
     <color name="bg_amoled">#000000</color>
-    <color name="surface_amoled">#0A0A0A</color>
-
-    <!-- Semantic theme colors (day = light; night overrides in values-night) -->
-    <color name="appBg">#F6F8FB</color>
-    <color name="appSurface">#FFFFFF</color>
-    <color name="appSurface2">#F1F5FA</color>
-    <color name="appDivider">#E4EAF2</color>
-    <color name="appTextPrimary">#0F1620</color>
-    <color name="appTextSecondary">#5A6B7E</color>
-    <color name="appTextFaint">#9964748B</color>
-    <color name="appIconTint">#0F1620</color>
-    <color name="appIconTintSoft">#5A6B7E</color>
-    <color name="appChipTextOnActive">#FFFFFF</color>
-    <color name="appOverlayDoc">#E6FFFFFF</color>
-    <color name="appScrim">#D9E2EAF2</color>
-    <color name="appThumb">#E3EAF3</color>
-    <color name="appSheet">#FFFFFF</color>
-    <color name="appSheetDivider">#E4EAF2</color>
-
-    <!-- Viewer (always black, both themes) -->
-    <color name="viewerPlaceholder">#1C2630</color>
+    <color name="surface_amoled">#080808</color>
 
     <!-- Category colors -->
     <color name="cat_media">#FF7043</color>
@@ -58,9 +42,9 @@
     <color name="cat_album">#EC407A</color>
     <color name="cat_all">#2AABEE</color>
 
-    <color name="thumb_placeholder">#1C2630</color>
-    <color name="shimmer_base">#E1E8F0</color>
-    <color name="shimmer_highlight">#F1F5FA</color>
+    <color name="thumb_placeholder">#E9EEF5</color>
+    <color name="shimmer_base">#E2E8F0</color>
+    <color name="shimmer_highlight">#F1F5F9</color>
     <color name="success">#22C55E</color>
     <color name="error">#EF4444</color>
     <color name="warn">#F59E0B</color>
@@ -68,17 +52,11 @@
     <color name="semi_black">#B3000000</color>
     <color name="blue_translucent">#332AABEE</color>
 
-    <!-- Dedicated file type colors -->
-    <color name="filePdf">#EF4444</color>
-    <color name="fileZip">#5C6BC0</color>
-    <color name="fileApk">#34D399</color>
-    <color name="fileWord">#3B82F6</color>
-    <color name="fileSheet">#22C55E</color>
-    <color name="fileSlide">#F97316</color>
-    <color name="fileText">#64748B</color>
-    <color name="fileCode">#06B6D4</color>
-    <color name="fileExe">#94A3B8</color>
-    <color name="fileDisc">#F59E0B</color>
-    <color name="fileAudio">#A855F7</color>
-    <color name="fileGeneric">#26A69A</color>
+    <!-- New in 18.5 -->
+    <color name="glass_border">#00FFFFFF</color>
+    <color name="app_bg">#F4F7FB</color>
+    <color name="sheet_nav_bg">#FFFFFF</color>
+    <color name="card_elevated">#FFFFFF</color>
+    <color name="overlay_scrim">#CC060B12</color>
+    <color name="selection_accent">#402AABEE</color>
 </resources>

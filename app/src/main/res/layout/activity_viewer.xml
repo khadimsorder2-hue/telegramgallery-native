@@ -1,35 +1,45 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/viewerRoot"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@android:color/black">
+
     <androidx.viewpager2.widget.ViewPager2
         android:id="@+id/pager"
         android:layout_width="match_parent"
         android:layout_height="match_parent" />
-    <!-- Top bar -->
+
+    <!-- Top Chrome Bar -->
     <LinearLayout
         android:id="@+id/topBar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
         android:gravity="center_vertical"
-        android:padding="12dp"
+        android:paddingLeft="6dp"
+        android:paddingRight="6dp"
+        android:paddingTop="12dp"
+        android:paddingBottom="20dp"
         android:background="@drawable/bg_viewer_gradient_top">
+
         <ImageButton
             android:id="@+id/viewerBack"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
+            android:layout_width="42dp"
+            android:layout_height="42dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:src="@drawable/ic_back"
             android:tint="@color/white"
+            android:padding="8dp"
             android:contentDescription="@string/back" />
+
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:orientation="vertical"
-            android:layout_marginLeft="8dp">
+            android:layout_marginLeft="4dp">
+
             <TextView
                 android:id="@+id/viewerTitle"
                 android:layout_width="match_parent"
@@ -37,106 +47,148 @@
                 android:textSize="14sp"
                 android:textStyle="bold"
                 android:textColor="@color/white"
-                android:maxLines="1" android:ellipsize="middle" />
-            <LinearLayout
+                android:maxLines="1"
+                android:ellipsize="middle" />
+
+            <TextView
+                android:id="@+id/viewerCounter"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical">
-                <ImageButton
-                    android:id="@+id/viewerPrev"
-                    android:layout_width="30dp"
-                    android:layout_height="30dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:src="@drawable/ic_chevron_left"
-                    android:tint="@color/white"
-                    android:contentDescription="@string/back" />
-                <TextView
-                    android:id="@+id/viewerCounter"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:minWidth="44dp"
-                    android:gravity="center"
-                    android:textSize="11sp"
-                    android:textColor="#99FFFFFF" />
-                <ImageButton
-                    android:id="@+id/viewerNext"
-                    android:layout_width="30dp"
-                    android:layout_height="30dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:src="@drawable/ic_chevron"
-                    android:tint="@color/white"
-                    android:contentDescription="@string/open" />
-            </LinearLayout>
+                android:textSize="11.5sp"
+                android:textColor="#C0FFFFFF" />
         </LinearLayout>
+
         <ImageButton
-            android:id="@+id/viewerOpenWith"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
+            android:id="@+id/viewerFav"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
             android:background="?attr/selectableItemBackgroundBorderless"
-            android:src="@drawable/ic_open_with"
+            android:src="@drawable/ic_star_outline"
             android:tint="@color/white"
-            android:contentDescription="@string/open_with" />
+            android:contentDescription="@string/cat_favorites" />
+
+        <ImageButton
+            android:id="@+id/viewerRotatePhoto"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:src="@drawable/ic_rotate_right"
+            android:tint="@color/white"
+            android:contentDescription="@string/rotate_photo"
+            android:visibility="gone" />
+
         <ImageButton
             android:id="@+id/viewerInfo"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:src="@drawable/ic_info"
             android:tint="@color/white"
-            android:contentDescription="@string/details" />
+            android:contentDescription="@string/info" />
+
         <ImageButton
-            android:id="@+id/viewerOptions"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
+            android:id="@+id/viewerShare"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
             android:background="?attr/selectableItemBackgroundBorderless"
-            android:src="@drawable/ic_tune"
+            android:src="@drawable/ic_share"
             android:tint="@color/white"
-            android:contentDescription="@string/scale" />
+            android:contentDescription="@string/share" />
+
         <ImageButton
             android:id="@+id/viewerDownload"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:src="@drawable/ic_download"
-            android:tint="@color/white"
+            android:tint="@color/accent"
             android:contentDescription="@string/download" />
+
         <ImageButton
             android:id="@+id/viewerDelete"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:src="@drawable/ic_delete"
-            android:tint="@color/white"
+            android:tint="#FF6B6B"
             android:contentDescription="@string/delete" />
     </LinearLayout>
-    <!-- Loading overlay -->
+
+    <!-- Bottom Filmstrip Thumbnail Scrubber (photos & docs) -->
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/filmstripRecycler"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="72dp"
+        android:layout_gravity="bottom"
+        android:background="@drawable/bg_gradient_scrim_bottom"
+        android:paddingTop="10dp"
+        android:paddingBottom="10dp"
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp"
+        android:clipToPadding="false"
+        android:visibility="gone" />
+
+    <!-- Compact Floating Glass Pill Loader (v22.0) -->
     <LinearLayout
         android:id="@+id/viewerLoading"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:orientation="vertical"
+        android:orientation="horizontal"
         android:layout_gravity="center"
-        android:gravity="center">
-        <ProgressBar
+        android:gravity="center_vertical"
+        android:background="@drawable/bg_viewer_loading_chip"
+        android:paddingLeft="14dp"
+        android:paddingRight="18dp"
+        android:paddingTop="10dp"
+        android:paddingBottom="10dp"
+        android:elevation="12dp"
+        android:visibility="gone">
+
+        <com.md.clouddrive.PremiumLoadingView
+            android:id="@+id/premiumLoading"
             android:layout_width="44dp"
-            android:layout_height="44dp"
-            android:indeterminateTint="@color/primary" />
-        <TextView
-            android:id="@+id/loadingPct"
+            android:layout_height="44dp" />
+
+        <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:textSize="12sp"
-            android:textColor="#B3FFFFFF"
-            android:layout_marginTop="10dp" />
+            android:orientation="vertical"
+            android:layout_marginStart="12dp">
+
+            <TextView
+                android:id="@+id/loadingPct"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textSize="13sp"
+                android:textStyle="bold"
+                android:textColor="@color/white" />
+
+            <TextView
+                android:id="@+id/loadingSub"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textSize="11sp"
+                android:textColor="#94A3B8"
+                android:layout_marginTop="1dp" />
+        </LinearLayout>
     </LinearLayout>
+
+    <!-- Gesture Feedback Pill (Seek / Brightness / Volume / Favorite / Rotate) -->
     <TextView
-        android:id="@+id/viewerHint"
+        android:id="@+id/gestureHud"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_gravity="bottom|center_horizontal"
-        android:layout_marginBottom="30dp"
-        android:textSize="11sp"
-        android:textColor="#66FFFFFF"
+        android:layout_gravity="center"
+        android:background="@drawable/bg_gesture_hud"
+        android:paddingLeft="22dp"
+        android:paddingRight="22dp"
+        android:paddingTop="12dp"
+        android:paddingBottom="12dp"
+        android:textSize="18sp"
+        android:textStyle="bold"
+        android:textColor="@color/white"
+        android:letterSpacing="0.02"
+        android:elevation="8dp"
         android:visibility="gone" />
 </FrameLayout>

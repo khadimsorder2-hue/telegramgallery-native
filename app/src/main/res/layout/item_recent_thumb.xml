@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<com.google.android.material.card.MaterialCardView
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="116dp"
+    android:layout_margin="4dp"
+    app:cardCornerRadius="18dp"
+    app:cardElevation="0dp"
+    app:cardBackgroundColor="#101A26"
+    app:strokeWidth="0dp"
+    app:strokeColor="@android:color/transparent"
+    android:foreground="?attr/selectableItemBackground">
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent">
+
+        <ImageView
+            android:id="@+id/recentThumb"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:scaleType="centerCrop"
+            android:background="@color/thumb_placeholder"
+            android:contentDescription="@string/photo" />
+
+        <ImageView
+            android:id="@+id/recentPlay"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:layout_gravity="center"
+            android:padding="5dp"
+            android:background="@drawable/bg_play_badge"
+            android:src="@drawable/ic_play"
+            android:tint="@color/white"
+            android:visibility="gone"
+            android:contentDescription="@string/video" />
+
+        <TextView
+            android:id="@+id/recentExt"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom|end"
+            android:layout_margin="5dp"
+            android:background="@drawable/bg_ext_badge"
+            android:paddingLeft="5dp"
+            android:paddingRight="5dp"
+            android:paddingTop="1.5dp"
+            android:paddingBottom="1.5dp"
+            android:textSize="8.5sp"
+            android:textStyle="bold"
+            android:textColor="@color/white"
+            android:visibility="gone" />
+    </FrameLayout>
+</com.google.android.material.card.MaterialCardView>

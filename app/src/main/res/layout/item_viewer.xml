@@ -1,124 +1,321 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="#000000">
-    <!-- Photo (pinch zoom + double tap) -->
-    <com.md.clouddrive.ZoomableImageView
+
+    <!-- Free-Zoom Native Photo View -->
+    <com.md.clouddrive.ZoomImageView
         android:id="@+id/fullImage"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:scaleType="fitCenter"
         android:contentDescription="@string/photo" />
-    <!-- Video -->
-    <VideoView
-        android:id="@+id/videoView"
+
+    <!-- CloudStream-Style Media3 ExoPlayer Container -->
+    <FrameLayout
+        android:id="@+id/videoContainer"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:layout_gravity="center"
-        android:visibility="gone" />
-    <!-- Video controls -->
-    <LinearLayout
-        android:id="@+id/videoControls"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:layout_gravity="bottom"
-        android:background="@drawable/bg_viewer_gradient_bottom"
-        android:padding="14dp"
         android:visibility="gone">
-        <SeekBar
-            android:id="@+id/videoSeek"
+
+        <androidx.media3.ui.PlayerView
+            android:id="@+id/playerView"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:progressTint="@color/primary"
-            android:thumbTint="@color/primary" />
+            android:layout_height="match_parent"
+            app:use_controller="false"
+            app:resize_mode="fit"
+            app:keep_content_on_player_reset="true"
+            app:shutter_background_color="@android:color/black" />
+
+        <!-- Gesture Touch Capture Layer -->
+        <View
+            android:id="@+id/playerTouchLayer"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+
+        <!-- Double-Tap Left/Right Visual Ripple Indicators (CloudStream style) -->
         <LinearLayout
-            android:layout_width="match_parent"
+            android:id="@+id/doubleTapLeft"
+            android:layout_width="120dp"
+            android:layout_height="match_parent"
+            android:layout_gravity="start"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:background="@drawable/bg_double_tap_left"
+            android:visibility="gone">
+            <ImageView
+                android:layout_width="32dp"
+                android:layout_height="32dp"
+                android:src="@drawable/ic_rewind10"
+                android:tint="@color/white" />
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:id="@+id/doubleTapLeftText"
+                android:text="-10s"
+                android:textSize="13sp"
+                android:textStyle="bold"
+                android:textColor="@color/white"
+                android:layout_marginTop="4dp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/doubleTapRight"
+            android:layout_width="120dp"
+            android:layout_height="match_parent"
+            android:layout_gravity="end"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:background="@drawable/bg_double_tap_right"
+            android:visibility="gone">
+            <ImageView
+                android:layout_width="32dp"
+                android:layout_height="32dp"
+                android:src="@drawable/ic_forward10"
+                android:tint="@color/white" />
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:id="@+id/doubleTapRightText"
+                android:text="+10s"
+                android:textSize="13sp"
+                android:textStyle="bold"
+                android:textColor="@color/white"
+                android:layout_marginTop="4dp" />
+        </LinearLayout>
+
+        <!-- CloudStream Left Brightness Vertical Bar -->
+        <LinearLayout
+            android:id="@+id/brightnessBarBox"
+            android:layout_width="38dp"
+            android:layout_height="164dp"
+            android:layout_gravity="center_vertical|start"
+            android:layout_marginStart="20dp"
+            android:background="@drawable/bg_viewer_side_bar"
+            android:orientation="vertical"
+            android:gravity="center_horizontal"
+            android:paddingTop="10dp"
+            android:paddingBottom="10dp"
+            android:visibility="gone">
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="☀"
+                android:textSize="13sp"
+                android:textColor="@color/white" />
+            <ProgressBar
+                android:id="@+id/brightnessProgress"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="104dp"
+                android:layout_height="6dp"
+                android:layout_marginTop="50dp"
+                android:rotation="-90"
+                android:max="100"
+                android:progressTint="#FFC107"
+                android:progressBackgroundTint="#33FFFFFF" 
+                android:progressDrawable="@drawable/bg_progress_modern" />
+        </LinearLayout>
+
+        <!-- CloudStream Right Volume Vertical Bar -->
+        <LinearLayout
+            android:id="@+id/volumeBarBox"
+            android:layout_width="38dp"
+            android:layout_height="164dp"
+            android:layout_gravity="center_vertical|end"
+            android:layout_marginEnd="20dp"
+            android:background="@drawable/bg_viewer_side_bar"
+            android:orientation="vertical"
+            android:gravity="center_horizontal"
+            android:paddingTop="10dp"
+            android:paddingBottom="10dp"
+            android:visibility="gone">
+            <ImageView
+                android:layout_width="14dp"
+                android:layout_height="14dp"
+                android:src="@drawable/ic_volume_on"
+                android:tint="@color/white" />
+            <ProgressBar
+                android:id="@+id/volumeProgress"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="104dp"
+                android:layout_height="6dp"
+                android:layout_marginTop="50dp"
+                android:rotation="-90"
+                android:max="100"
+                android:progressTint="@color/primary"
+                android:progressBackgroundTint="#33FFFFFF" 
+                android:progressDrawable="@drawable/bg_progress_modern" />
+        </LinearLayout>
+
+        <!-- CloudStream Center Transport Row (player_center_menu) -->
+        <LinearLayout
+            android:id="@+id/centerControls"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:layout_gravity="center"
             android:orientation="horizontal"
             android:gravity="center_vertical">
+
             <ImageButton
                 android:id="@+id/btnRewind"
-                android:layout_width="42dp"
-                android:layout_height="42dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:src="@drawable/ic_replay"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="@drawable/bg_player_btn"
+                android:padding="12dp"
+                android:src="@drawable/ic_rewind10"
                 android:tint="@color/white"
-                android:contentDescription="@string/video_rewind_10" />
+                android:contentDescription="-10s" />
+
             <ImageButton
                 android:id="@+id/btnPlayPause"
-                android:layout_width="44dp"
-                android:layout_height="44dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
+                android:layout_width="64dp"
+                android:layout_height="64dp"
+                android:layout_marginLeft="20dp"
+                android:layout_marginRight="20dp"
+                android:background="@drawable/bg_player_btn_primary"
+                android:padding="16dp"
                 android:src="@drawable/ic_pause"
                 android:tint="@color/white"
-                android:contentDescription="@string/play" />
+                android:contentDescription="@string/play"
+                android:elevation="6dp" />
+
             <ImageButton
                 android:id="@+id/btnForward"
-                android:layout_width="42dp"
-                android:layout_height="42dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:src="@drawable/ic_forward"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="@drawable/bg_player_btn"
+                android:padding="12dp"
+                android:src="@drawable/ic_forward10"
                 android:tint="@color/white"
-                android:contentDescription="@string/video_forward_10" />
-            <TextView
-                android:id="@+id/timeText"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:textSize="12sp"
-                android:textColor="#CCFFFFFF"
-                android:layout_marginLeft="6dp" />
-            <TextView
-                android:id="@+id/btnSpeed"
-                android:layout_width="wrap_content"
-                android:layout_height="28dp"
-                android:gravity="center"
-                android:background="@drawable/bg_pill_option"
-                android:paddingLeft="10dp" android:paddingRight="10dp"
-                android:text="1x"
-                android:textSize="12sp"
-                android:textStyle="bold"
-                android:textColor="@color/white" />
-            <ImageButton
-                android:id="@+id/btnMute"
-                android:layout_width="42dp"
-                android:layout_height="42dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:src="@drawable/ic_volume"
-                android:tint="@color/white"
-                android:contentDescription="@string/video_mute" />
-            <ImageButton
-                android:id="@+id/btnVideoOpenWith"
-                android:layout_width="44dp"
-                android:layout_height="44dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:src="@drawable/ic_open_with"
-                android:tint="@color/white"
-                android:contentDescription="@string/open_with" />
+                android:contentDescription="+10s" />
+
         </LinearLayout>
-    </LinearLayout>
-    <!-- Audio player card -->
+
+        <!-- CloudStream Floating Unlock Button -->
+        <ImageButton
+            android:id="@+id/btnUnlock"
+            android:layout_width="46dp"
+            android:layout_height="46dp"
+            android:layout_gravity="center_vertical|start"
+            android:layout_marginStart="18dp"
+            android:background="@drawable/bg_pill_dark"
+            android:padding="11dp"
+            android:src="@drawable/ic_lock"
+            android:tint="@color/primary"
+            android:visibility="gone"
+            android:contentDescription="@string/player_unlocked" />
+
+        <!-- CloudStream Bottom Control Bar (Seekbar + Labeled Action Strip) -->
+        <LinearLayout
+            android:id="@+id/videoControls"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:layout_gravity="bottom"
+            android:background="@drawable/bg_viewer_gradient_bottom"
+            android:paddingLeft="16dp"
+            android:paddingRight="16dp"
+            android:paddingTop="14dp"
+            android:paddingBottom="14dp">
+
+            <!-- Stream / Offline Pill (hidden from video canvas; shown in Options sheet subtitle) -->
+            <TextView
+                android:id="@+id/streamModeBadge"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="● Direct Stream"
+                android:visibility="gone" />
+
+            <!-- Seek Row (Current | SeekBar | Total/Remaining) -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
+
+                <TextView
+                    android:id="@+id/timeCurrent"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="0:00"
+                    android:textSize="12sp"
+                    android:textStyle="bold"
+                    android:textColor="@color/white" />
+
+                <SeekBar
+                    android:id="@+id/videoSeek"
+                    android:layout_width="0dp"
+                    android:layout_height="28dp"
+                    android:layout_weight="1"
+                    android:layout_marginLeft="8dp"
+                    android:layout_marginRight="8dp"
+                    android:max="1000"
+                    android:progressDrawable="@drawable/bg_seekbar_track"
+                    android:thumb="@drawable/bg_seekbar_thumb"
+                    android:splitTrack="false"
+                    android:paddingStart="8dp"
+                    android:paddingEnd="8dp" />
+
+                <TextView
+                    android:id="@+id/timeTotal"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="0:00"
+                    android:textSize="12sp"
+                    android:textStyle="bold"
+                    android:textColor="#DDFFFFFF" />
+
+                <ImageButton
+                    android:id="@+id/btnQuickRotate"
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
+                    android:layout_marginStart="8dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:padding="7dp"
+                    android:src="@drawable/ic_rotate_right"
+                    android:tint="@color/white"
+                    android:contentDescription="@string/rotate_photo" />
+
+                <TextView
+                    android:id="@+id/btnPlayerOptions"
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
+                    android:layout_marginStart="2dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:gravity="center"
+                    android:text="⋮"
+                    android:textSize="22sp"
+                    android:textStyle="bold"
+                    android:textColor="@color/white" />
+            </LinearLayout>
+        </LinearLayout>
+    </FrameLayout>
+
+    <!-- Audio Player Card (Media3 ExoPlayer powered) -->
     <LinearLayout
         android:id="@+id/audioCard"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
         android:layout_gravity="center"
-        android:layout_marginLeft="30dp" android:layout_marginRight="30dp"
-        android:background="@drawable/bg_glass_card"
+        android:layout_marginLeft="28dp"
+        android:layout_marginRight="28dp"
+        android:background="@drawable/bg_surface_card"
         android:padding="22dp"
         android:visibility="gone">
+
         <ImageView
             android:layout_width="56dp"
             android:layout_height="56dp"
             android:layout_gravity="center_horizontal"
             android:src="@drawable/ic_audio"
-            android:background="@drawable/bg_fab_ring"
+            android:background="@drawable/bg_cat_icon"
+            android:backgroundTint="@color/cat_audio"
             android:padding="14dp"
             android:tint="@color/white"
             android:contentDescription="@string/cat_audio" />
+
         <TextView
             android:id="@+id/audioTitle"
             android:layout_width="match_parent"
@@ -128,67 +325,93 @@
             android:textStyle="bold"
             android:textColor="@color/white"
             android:layout_marginTop="16dp"
-            android:maxLines="2" android:ellipsize="middle" />
+            android:maxLines="2"
+            android:ellipsize="middle" />
+
         <TextView
             android:id="@+id/audioSub"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center"
             android:textSize="12sp"
-            android:textColor="#99FFFFFF"
+            android:textColor="@color/text_secondary_dark"
             android:layout_marginTop="4dp" />
+
         <SeekBar
             android:id="@+id/audioSeek"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
+            android:max="1000"
             android:progressTint="@color/primary"
-            android:thumbTint="@color/primary" />
+            android:thumbTint="@color/white" />
+
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="horizontal"
-            android:gravity="center"
-            android:layout_marginTop="6dp">
+            android:gravity="center_vertical"
+            android:layout_marginTop="8dp">
+
             <TextView
                 android:id="@+id/audioTime"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:textSize="11sp"
-                android:textColor="#99FFFFFF" />
+                android:text="0:00"
+                android:textSize="11.5sp"
+                android:textColor="#B3FFFFFF" />
+
+            <TextView
+                android:id="@+id/audioSpeedBtn"
+                android:layout_width="wrap_content"
+                android:layout_height="30dp"
+                android:background="@drawable/bg_chip"
+                android:gravity="center"
+                android:paddingLeft="10dp"
+                android:paddingRight="10dp"
+                android:text="1x"
+                android:textSize="12sp"
+                android:textStyle="bold"
+                android:textColor="@color/white"
+                android:layout_marginRight="12dp" />
+
             <ImageButton
                 android:id="@+id/audioPlayPause"
-                android:layout_width="52dp"
-                android:layout_height="52dp"
-                android:layout_marginLeft="8dp" android:layout_marginRight="8dp"
-                android:background="@drawable/bg_accent_btn"
+                android:layout_width="50dp"
+                android:layout_height="50dp"
+                android:background="@drawable/bg_pill_button_primary"
                 android:src="@drawable/ic_play"
                 android:tint="@color/white"
                 android:contentDescription="@string/play" />
         </LinearLayout>
     </LinearLayout>
-    <!-- Doc card -->
+
+    <!-- Document / ZIP Card -->
     <LinearLayout
         android:id="@+id/docCard"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
         android:layout_gravity="center"
-        android:layout_marginLeft="30dp" android:layout_marginRight="30dp"
-        android:background="@drawable/bg_glass_card"
+        android:layout_marginLeft="28dp"
+        android:layout_marginRight="28dp"
+        android:background="@drawable/bg_surface_card"
         android:padding="24dp"
         android:gravity="center_horizontal"
         android:visibility="gone">
+
         <ImageView
             android:id="@+id/docIcon"
             android:layout_width="60dp"
             android:layout_height="60dp"
             android:src="@drawable/ic_attachment"
-            android:background="@drawable/bg_fab_ring"
+            android:background="@drawable/bg_cat_icon"
+            android:backgroundTint="@color/cat_doc"
             android:padding="14dp"
             android:tint="@color/white"
             android:contentDescription="@string/cat_docs" />
+
         <TextView
             android:id="@+id/docTitle"
             android:layout_width="match_parent"
@@ -198,23 +421,39 @@
             android:textStyle="bold"
             android:textColor="@color/white"
             android:layout_marginTop="16dp"
-            android:maxLines="3" android:ellipsize="middle" />
+            android:maxLines="3"
+            android:ellipsize="middle" />
+
         <TextView
             android:id="@+id/docInfo"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center"
             android:textSize="12sp"
-            android:textColor="#99FFFFFF"
+            android:textColor="@color/text_secondary_dark"
             android:layout_marginTop="4dp" />
-        <Button
+
+        <androidx.appcompat.widget.AppCompatButton
+                    android:textAllCaps="false"
             android:id="@+id/docOpenBtn"
             android:layout_width="match_parent"
-            android:layout_height="50dp"
+            android:layout_height="48dp"
             android:layout_marginTop="20dp"
-            android:background="@drawable/bg_btn_white"
-            android:text="@string/open_with"
-            android:textColor="@color/primary_dark"
+            android:background="@drawable/bg_pill_button_primary"
+            android:text="@string/open_file"
+            android:textColor="@color/white"
+            android:textStyle="bold"
+            android:stateListAnimator="@null" />
+
+        <androidx.appcompat.widget.AppCompatButton
+                    android:textAllCaps="false"
+            android:id="@+id/docDownloadBtn"
+            android:layout_width="match_parent"
+            android:layout_height="44dp"
+            android:layout_marginTop="10dp"
+            android:background="@drawable/bg_pill_button_tonal"
+            android:text="@string/save_to_device"
+            android:textColor="@color/accent"
             android:textStyle="bold"
             android:stateListAnimator="@null" />
     </LinearLayout>

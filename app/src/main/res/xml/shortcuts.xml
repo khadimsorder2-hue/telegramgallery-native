@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="scan_pdf"
+        android:enabled="true"
+        android:icon="@drawable/ic_folder"
+        android:shortcutShortLabel="@string/shortcut_scan_pdf">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.md.clouddrive"
+            android:targetClass="com.md.clouddrive.DocScannerActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="ai_gallery"
+        android:enabled="true"
+        android:icon="@drawable/ic_photo"
+        android:shortcutShortLabel="@string/shortcut_ai_gallery">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.md.clouddrive"
+            android:targetClass="com.md.clouddrive.AiGalleryActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="offline_hub"
+        android:enabled="true"
+        android:icon="@drawable/ic_download"
+        android:shortcutShortLabel="@string/shortcut_offline_hub">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.md.clouddrive"
+            android:targetClass="com.md.clouddrive.OfflineHubActivity" />
+    </shortcut>
+</shortcuts>

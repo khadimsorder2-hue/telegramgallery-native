@@ -1,0 +1,152 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/bg_home_gradient">
+
+    <!-- Animated Obsidian-Aurora Ambient Backdrop -->
+    <com.md.clouddrive.SplashAmbientView
+        android:id="@+id/splashAmbient"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+    <!-- Center Brand Composition (NO giant static box) -->
+    <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:layout_marginBottom="28dp"
+        android:orientation="vertical"
+        android:gravity="center">
+
+        <FrameLayout
+            android:layout_width="130dp"
+            android:layout_height="130dp">
+
+            <com.md.clouddrive.PremiumLoadingView
+                android:id="@+id/splashRingLoader"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent" />
+
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/splashLogoCard"
+                android:layout_width="76dp"
+                android:layout_height="76dp"
+                android:layout_gravity="center"
+                app:cardCornerRadius="23dp"
+                app:cardElevation="0dp"
+                app:cardBackgroundColor="#0E1724"
+                app:strokeWidth="1.2dp"
+                app:strokeColor="#38FFFFFF">
+
+                <ImageView
+                    android:id="@+id/splashLogo"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:padding="11dp"
+                    android:src="@mipmap/ic_launcher"
+                    android:contentDescription="@string/app_name" />
+            </com.google.android.material.card.MaterialCardView>
+        </FrameLayout>
+
+        <TextView
+            android:id="@+id/splashTitle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="22dp"
+            android:text="@string/app_name"
+            android:textSize="33sp"
+            android:textStyle="bold"
+            android:textColor="@color/white"
+            android:letterSpacing="0.025" />
+
+        <TextView
+            android:id="@+id/splashTagline"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="@string/splash_tagline"
+            android:textSize="12.5sp"
+            android:textColor="#A8BCD4"
+            android:letterSpacing="0.015" />
+
+        <!-- Subtle 5-second Launch Progress & Rotating Status -->
+        <ProgressBar
+            android:id="@+id/splashProgressBar"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="168dp"
+            android:layout_height="4dp"
+            android:layout_marginTop="26dp"
+            android:max="1000"
+            android:progress="0"
+            android:progressDrawable="@drawable/bg_progress_modern" />
+
+        <TextView
+            android:id="@+id/splashStatusText"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:text="Initializing cloud engine…"
+            android:textSize="11.5sp"
+            android:textColor="#88CBD5E1"
+            android:letterSpacing="0.01" />
+
+        <TextView
+            android:id="@+id/splashVersionPill"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:background="@drawable/bg_pill_button_tonal"
+            android:paddingLeft="11dp"
+            android:paddingRight="11dp"
+            android:paddingTop="3dp"
+            android:paddingBottom="3dp"
+            android:text="v25.0"
+            android:textSize="10.5sp"
+            android:textStyle="bold"
+            android:textColor="#38BDF8"
+            android:letterSpacing="0.05" />
+    </LinearLayout>
+
+    <!-- Borderless Developer Footer (No Box / No Card / No Stroke) -->
+    <LinearLayout
+        android:id="@+id/devCard"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|center_horizontal"
+        android:layout_marginBottom="40dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
+
+        <ImageView
+            android:id="@+id/devPhoto"
+            android:layout_width="38dp"
+            android:layout_height="38dp"
+            android:scaleType="centerCrop"
+            android:contentDescription="@string/developer_name" />
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="11dp"
+            android:orientation="vertical">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/powered_by"
+                android:textSize="10.5sp"
+                android:textColor="#80FFFFFF"
+                android:letterSpacing="0.05" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/developer_name"
+                android:textSize="14sp"
+                android:textStyle="bold"
+                android:textColor="#F1F5F9" />
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

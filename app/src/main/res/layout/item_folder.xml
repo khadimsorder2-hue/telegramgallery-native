@@ -8,7 +8,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
-        android:background="@drawable/bg_glass_card"
+        android:background="?attr/selectableItemBackground"
         android:padding="16dp"
         android:layout_marginBottom="14dp"
         android:gravity="center_vertical">
@@ -22,7 +22,7 @@
                 android:scaleType="centerCrop"
                 android:src="@drawable/ic_folder"
                 android:padding="13dp"
-                android:background="@drawable/bg_fab_ring"
+                android:background="@null"
                 android:tint="@color/white" />
         </FrameLayout>
         <LinearLayout
@@ -37,14 +37,14 @@
                 android:layout_height="wrap_content"
                 android:textSize="17sp"
                 android:textStyle="bold"
-                android:textColor="@color/appTextPrimary"
+                android:textColor="@color/white"
                 android:maxLines="1" android:ellipsize="end" />
             <TextView
                 android:id="@+id/heroCount"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:textSize="12sp"
-                android:textColor="@color/appTextSecondary"
+                android:textColor="#99FFFFFF"
                 android:layout_marginTop="2dp" />
         </LinearLayout>
         <ImageView
@@ -52,7 +52,7 @@
             android:layout_width="22dp"
             android:layout_height="22dp"
             android:src="@drawable/ic_chevron"
-            android:tint="@color/appTextFaint"
+            android:tint="#80FFFFFF"
             android:contentDescription="@string/open" />
     </LinearLayout>
     <!-- Category card -->
@@ -61,17 +61,17 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:background="@drawable/bg_glass_card"
+        android:background="?attr/selectableItemBackground"
         android:padding="16dp"
         android:layout_marginBottom="14dp"
         android:visibility="gone">
         <ImageView
             android:id="@+id/catIcon"
-            android:layout_width="34dp"
-            android:layout_height="34dp"
-            android:padding="6dp"
+            android:layout_width="52dp"
+            android:layout_height="52dp"
+            android:padding="4dp"
             android:src="@drawable/ic_photo"
-            android:background="@drawable/bg_cat_icon"
+            android:background="@null"
             android:tint="@color/white"
             android:contentDescription="@string/folder" />
         <TextView
@@ -81,14 +81,14 @@
             android:layout_marginTop="14dp"
             android:textSize="15sp"
             android:textStyle="bold"
-            android:textColor="@color/appTextPrimary"
+            android:textColor="@color/white"
             android:maxLines="1" android:ellipsize="end" />
         <TextView
             android:id="@+id/catCount"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:textSize="12sp"
-            android:textColor="@color/appTextSecondary"
+            android:textColor="#99FFFFFF"
             android:layout_marginTop="2dp" />
     </LinearLayout>
     <!-- Shimmer placeholder while loading -->
@@ -97,7 +97,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:background="@drawable/bg_glass_card"
+        android:background="?attr/selectableItemBackground"
         android:padding="16dp"
         android:layout_marginBottom="14dp"
         android:visibility="gone">

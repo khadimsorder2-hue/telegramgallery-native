@@ -1,89 +1,188 @@
 <?xml version="1.0" encoding="utf-8"?>
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<com.google.android.material.card.MaterialCardView
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content">
-    <!-- square media cell -->
-    <ImageView
-        android:id="@+id/thumb"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:adjustViewBounds="true"
-        android:scaleType="centerCrop"
-        android:background="@color/appThumb"
-        android:contentDescription="@string/photo" />
-    <!-- video duration badge -->
-    <LinearLayout
-        android:id="@+id/videoBadge"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:layout_gravity="bottom|end"
-        android:gravity="center_vertical"
-        android:layout_margin="6dp"
-        android:background="@drawable/bg_play_badge"
-        android:paddingLeft="6dp" android:paddingRight="6dp"
-        android:paddingTop="2dp" android:paddingBottom="2dp"
-        android:visibility="gone">
-        <ImageView
-            android:layout_width="11dp"
-            android:layout_height="11dp"
-            android:src="@drawable/ic_play"
-            android:tint="@color/white"
-            android:contentDescription="@string/video" />
-        <TextView
-            android:id="@+id/durationText"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:textSize="10sp"
-            android:textStyle="bold"
-            android:textColor="#FFFFFF"
-            android:layout_marginLeft="3dp" />
-    </LinearLayout>
-    <!-- album count badge -->
-    <TextView
-        android:id="@+id/countBadge"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="top|end"
-        android:layout_margin="6dp"
-        android:background="@drawable/bg_count_badge"
-        android:paddingLeft="8dp" android:paddingRight="8dp"
-        android:paddingTop="3dp" android:paddingBottom="3dp"
-        android:textSize="10sp"
-        android:textStyle="bold"
-        android:textColor="#FFFFFF"
-        android:visibility="gone" />
-    <!-- collapse chip (expanded album first member) -->
-    <TextView
-        android:id="@+id/collapseChip"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="top|center_horizontal"
-        android:layout_margin="2dp"
-        android:background="@drawable/bg_count_badge"
-        android:paddingLeft="10dp" android:paddingRight="10dp"
-        android:paddingTop="3dp" android:paddingBottom="3dp"
-        android:textSize="10sp"
-        android:textStyle="bold"
-        android:textColor="#FFFFFF"
-        android:visibility="gone" />
-    <!-- selection check -->
+    android:layout_height="wrap_content"
+    android:layout_margin="3dp"
+    app:cardCornerRadius="16dp"
+    app:cardElevation="0dp"
+    app:cardBackgroundColor="@color/thumb_placeholder"
+    app:strokeWidth="0dp"
+    android:foreground="?attr/selectableItemBackground">
+
     <FrameLayout
-        android:id="@+id/selectBox"
-        android:layout_width="24dp"
-        android:layout_height="24dp"
-        android:layout_gravity="top|start"
-        android:layout_margin="6dp"
-        android:background="@drawable/bg_play_badge"
-        android:visibility="gone">
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content">
+
         <ImageView
-            android:id="@+id/selectCheck"
+            android:id="@+id/thumb"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:adjustViewBounds="true"
+            android:minHeight="120dp"
+            android:scaleType="centerCrop"
+            android:background="@color/thumb_placeholder"
+            android:contentDescription="@string/photo" />
+
+        <View
+            android:id="@+id/selectOverlay"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="#552AABEE"
+            android:visibility="gone" />
+
+        <View
+            android:id="@+id/offlineDot"
+            android:layout_width="9dp"
+            android:layout_height="9dp"
+            android:layout_gravity="top|start"
+            android:layout_margin="8dp"
+            android:background="@drawable/bg_offline_dot"
+            android:visibility="gone" />
+
+        <ImageView
+            android:id="@+id/starBadge"
             android:layout_width="16dp"
             android:layout_height="16dp"
-            android:layout_gravity="center"
-            android:src="@drawable/ic_check"
-            android:tint="@color/white"
-            android:visibility="invisible"
-            android:contentDescription="@string/ok" />
+            android:layout_gravity="bottom|start"
+            android:layout_margin="8dp"
+            android:src="@drawable/ic_star"
+            android:tint="#FFC107"
+            android:contentDescription="@string/cat_favorites"
+            android:visibility="gone" />
+
+        <LinearLayout
+            android:id="@+id/videoBadge"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:layout_gravity="bottom|end"
+            android:gravity="center_vertical"
+            android:layout_margin="7dp"
+            android:background="@drawable/bg_play_badge"
+            android:paddingLeft="6dp"
+            android:paddingRight="7dp"
+            android:paddingTop="3dp"
+            android:paddingBottom="3dp"
+            android:visibility="gone">
+            <ImageView
+                android:layout_width="10dp"
+                android:layout_height="10dp"
+                android:src="@drawable/ic_play"
+                android:tint="@color/white" />
+            <TextView
+                android:id="@+id/durationText"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="3dp"
+                android:textSize="10sp"
+                android:textStyle="bold"
+                android:textColor="@color/white" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/gifBadge"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="top|end"
+            android:layout_margin="7dp"
+            android:background="@drawable/bg_play_badge"
+            android:paddingLeft="6dp"
+            android:paddingRight="6dp"
+            android:paddingTop="2dp"
+            android:paddingBottom="2dp"
+            android:text="GIF"
+            android:textSize="9.5sp"
+            android:textStyle="bold"
+            android:textColor="@color/white"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/extBadge"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom|end"
+            android:layout_margin="7dp"
+            android:background="@drawable/bg_ext_badge"
+            android:paddingLeft="6dp"
+            android:paddingRight="6dp"
+            android:paddingTop="2dp"
+            android:paddingBottom="2dp"
+            android:textSize="9.5sp"
+            android:textStyle="bold"
+            android:textColor="@color/white"
+            android:visibility="gone" />
+
+        <LinearLayout
+            android:id="@+id/albumBadge"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:layout_gravity="top|end"
+            android:layout_margin="7dp"
+            android:background="@drawable/bg_play_badge"
+            android:paddingLeft="6dp"
+            android:paddingRight="6dp"
+            android:paddingTop="2dp"
+            android:paddingBottom="2dp"
+            android:visibility="gone">
+            <TextView
+                android:id="@+id/albumCount"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textSize="10sp"
+                android:textStyle="bold"
+                android:textColor="@color/white" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/docOverlay"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="vertical"
+            android:gravity="center"
+            android:padding="10dp"
+            android:background="#CC0E1621"
+            android:visibility="gone">
+            <TextView
+                android:id="@+id/docName"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:textSize="11sp"
+                android:textStyle="bold"
+                android:textColor="@color/white"
+                android:maxLines="3"
+                android:ellipsize="middle" />
+            <TextView
+                android:id="@+id/docSize"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:textSize="10sp"
+                android:textColor="#94A3B8" />
+        </LinearLayout>
+
+        <FrameLayout
+            android:id="@+id/selectBox"
+            android:layout_width="26dp"
+            android:layout_height="26dp"
+            android:layout_gravity="top|end"
+            android:layout_margin="7dp"
+            android:visibility="gone">
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="@drawable/bg_select_circle" />
+            <ImageView
+                android:id="@+id/selectCheck"
+                android:layout_width="14dp"
+                android:layout_height="14dp"
+                android:layout_gravity="center"
+                android:src="@drawable/ic_check"
+                android:tint="@color/white"
+                android:visibility="gone" />
+        </FrameLayout>
     </FrameLayout>
-</FrameLayout>
+</com.google.android.material.card.MaterialCardView>

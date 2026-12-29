@@ -1,6 +1,8 @@
 package com.md.clouddrive
 
 import android.content.Context
+import android.os.Build
+import java.util.Locale
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.os.Handler
@@ -10,6 +12,7 @@ import org.drinkless.tdlib.Client
 import org.drinkless.tdlib.TdApi
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
@@ -21,7 +24,7 @@ object Td {
 
     const val API_ID = 36563185
     const val API_HASH = "91e8ee822735ddb3cd39486fabf42c9e"
-    const val APP_VERSION = "34.5"
+    const val APP_VERSION = "5.0"
     const val DEVICE_MODEL = "Android"
 
     @Volatile var client: Client? = null
@@ -29,36 +32,43 @@ object Td {
 
     val mainHandler = Handler(Looper.getMainLooper())
 
-    private val updateHandlers = mutableListOf<(TdApi.Object) -> Unit>()
+    private val updateHandlers = CopyOnWriteArrayList<(TdApi.Object) -> Unit>()
+    private val fileListeners = CopyOnWriteArrayList<(TdApi.File) -> Unit>()
 
-    /** Multi-registry of file download progress listeners (activities add/remove). */
-    private val fileListeners = java.util.concurrent.CopyOnWriteArrayList<(TdApi.File) -> Unit>()
+    /** Legacy single-listener hook preserved for safety. */
+    @Volatile var fileProgressListener: ((TdApi.File) -> Unit)? = null
 
-    fun addFileListener(l: (TdApi.File) -> Unit) { fileListeners.add(l) }
-    fun removeFileListener(l: (TdApi.File) -> Unit) { fileListeners.remove(l) }
+    /** Latest authorization state received from TDLib. */
+    @Volatile var lastAuthState: TdApi.AuthorizationState? = null
+        private set
+
+    @Volatile var hasSession = false
+        private set
+
+    @Volatile private var readyLatch = CountDownLatch(1)
 
     class TdFuture {
         @Volatile var result: TdApi.Object? = null
         val latch = CountDownLatch(1)
         fun await(timeoutSec: Long = 30): TdApi.Object {
             latch.await(timeoutSec, TimeUnit.SECONDS)
-            @Suppress("UNCHECKED_CAST")
             return result ?: TdApi.Error().also { it.code = -1; it.message = "timeout" }
         }
     }
 
     @Volatile private var params: TdApi.SetTdlibParameters? = null
-    @Volatile var hasSession = false
-        private set
 
     fun init(context: Context) {
         if (client != null) return
         synchronized(this) {
             if (client != null) return
+            readyLatch = CountDownLatch(1)
             val p = TdApi.SetTdlibParameters()
             p.useTestDc = false
-            p.databaseDirectory = File(context.getDir("tdlib", Context.MODE_PRIVATE), "db").absolutePath
-            p.filesDirectory = File(context.getDir("tdlib", Context.MODE_PRIVATE), "files").absolutePath
+            val slot = Prefs.activeAccountSlot(context)
+            val dirName = if (slot == 0) "tdlib" else "tdlib_acc_$slot"
+            p.databaseDirectory = File(context.getDir(dirName, Context.MODE_PRIVATE), "db").absolutePath
+            p.filesDirectory = File(context.getDir(dirName, Context.MODE_PRIVATE), "files").absolutePath
             p.databaseEncryptionKey = ByteArray(0)
             p.useFileDatabase = true
             p.useChatInfoDatabase = true
@@ -66,9 +76,12 @@ object Td {
             p.useSecretChats = false
             p.apiId = API_ID
             p.apiHash = API_HASH
-            p.systemLanguageCode = "en"
-            p.deviceModel = DEVICE_MODEL
-            p.applicationVersion = APP_VERSION
+            p.systemLanguageCode = Locale.getDefault().language.ifBlank { "en" }
+            p.deviceModel = "${Build.MANUFACTURER} ${Build.MODEL}".trim().ifBlank { DEVICE_MODEL }
+            p.systemVersion = "Android ${Build.VERSION.RELEASE}"
+            p.applicationVersion = try {
+                context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "20.0"
+            } catch (_: Exception) { "20.0" }
             params = p
 
             client = Client.create({ obj -> dispatchUpdate(obj) }, null, null)
@@ -76,43 +89,104 @@ object Td {
         }
     }
 
+    fun switchAccount(context: Context, slotId: Int) {
+        Prefs.setActiveAccountSlot(context, slotId)
+        destroy()
+        init(context.applicationContext)
+    }
+
     fun destroy() {
         synchronized(this) {
             client?.send(TdApi.Close(), null)
             client = null
             hasSession = false
+            lastAuthState = null
+            myUserId = 0L
+            savedMessagesChatId = 0L
+            readyLatch = CountDownLatch(1)
         }
     }
 
     private fun dispatchUpdate(obj: TdApi.Object) {
         if (obj is TdApi.UpdateAuthorizationState) {
             val st = obj.authorizationState
+            lastAuthState = st
             if (st is TdApi.AuthorizationStateWaitTdlibParameters) {
                 client?.send(params ?: return, null)
             }
-            if (st is TdApi.AuthorizationStateReady) hasSession = true
+            if (st is TdApi.AuthorizationStateReady) {
+                hasSession = true
+                readyLatch.countDown()
+            } else if (st is TdApi.AuthorizationStateWaitPhoneNumber ||
+                st is TdApi.AuthorizationStateClosed
+            ) {
+                hasSession = false
+            }
         }
         if (obj is TdApi.UpdateFile) {
-            for (l in fileListeners) l(obj.file)
+            fileProgressListener?.invoke(obj.file)
+            for (l in fileListeners) {
+                try { l(obj.file) } catch (_: Exception) {}
+            }
         }
-        val hs: List<(TdApi.Object) -> Unit>
-        synchronized(updateHandlers) { hs = updateHandlers.toList() }
-        mainHandler.post { for (h in hs) h(obj) }
+        for (h in rawUpdateHandlers) {
+            try { h(obj) } catch (_: Exception) {}
+        }
+        for (h in updateHandlers) {
+            mainHandler.post {
+                try { h(obj) } catch (_: Exception) {}
+            }
+        }
     }
 
     fun addUpdateHandler(h: (TdApi.Object) -> Unit) {
-        synchronized(updateHandlers) { updateHandlers.add(h) }
+        updateHandlers.addIfAbsent(h)
     }
 
     fun removeUpdateHandler(h: (TdApi.Object) -> Unit) {
-        synchronized(updateHandlers) { updateHandlers.remove(h) }
+        updateHandlers.remove(h)
+    }
+
+    /** Raw background-thread update handler (for UploadQueue / streaming without main-thread lag). */
+    private val rawUpdateHandlers = CopyOnWriteArrayList<(TdApi.Object) -> Unit>()
+
+    fun addRawUpdateHandler(h: (TdApi.Object) -> Unit) {
+        rawUpdateHandlers.addIfAbsent(h)
+    }
+
+    fun removeRawUpdateHandler(h: (TdApi.Object) -> Unit) {
+        rawUpdateHandlers.remove(h)
+    }
+
+    fun addFileListener(l: (TdApi.File) -> Unit) {
+        fileListeners.addIfAbsent(l)
+    }
+
+    fun removeFileListener(l: (TdApi.File) -> Unit) {
+        fileListeners.remove(l)
+    }
+
+    /** Wait (from background thread) until TDLib session is authorized. */
+    fun ensureReady(timeoutSec: Long = 20): Boolean {
+        if (hasSession) return true
+        val st = cast<TdApi.AuthorizationState>(sendSync(TdApi.GetAuthorizationState(), 5))
+        if (st is TdApi.AuthorizationStateReady) {
+            hasSession = true
+            readyLatch.countDown()
+            return true
+        }
+        return try {
+            readyLatch.await(timeoutSec, TimeUnit.SECONDS) && hasSession
+        } catch (_: InterruptedException) {
+            hasSession
+        }
     }
 
     /** Send a TDLib request; callback on main thread. */
     fun send(f: TdApi.Function<*>, onResult: ((TdApi.Object) -> Unit)? = null) {
         val c = client
         if (c == null) {
-            onResult?.let { it(TdApi.Error().also { e -> e.code = -2; e.message = "not initialized" }) }
+            onResult?.let { mainHandler.post { it(TdApi.Error().also { e -> e.code = -2; e.message = "not initialized" }) } }
             return
         }
         c.send(f, Client.ResultHandler { obj -> mainHandler.post { onResult?.invoke(obj) } })
@@ -142,13 +216,128 @@ object Td {
     // Shared TDLib helpers
     // ---------------------------------------------------------------------
 
-    /** Own user id (0 until authorized). */
     @Volatile var myUserId: Long = 0L
+    @Volatile var savedMessagesChatId: Long = 0L
 
-    fun isMyChat(chatId: Long): Boolean = chatId == myUserId
+    fun isMyChat(chatId: Long): Boolean = chatId != 0L && (chatId == myUserId || chatId == savedMessagesChatId)
 
-    /** Saved Messages chat id == own user id. */
-    fun savedChatId(): Long = myUserId
+    fun savedChatId(): Long = if (savedMessagesChatId != 0L) savedMessagesChatId else myUserId
+
+    fun ensureSavedMessagesChat(): Long {
+        if (!ensureReady(20)) return 0L
+        var uid = myUserId
+        if (uid == 0L) {
+            val me = cast<TdApi.User>(sendSync(TdApi.GetMe(), 15)) ?: return 0L
+            uid = me.id
+            myUserId = uid
+        }
+        if (savedMessagesChatId != 0L) return savedMessagesChatId
+
+        val req = TdApi.CreatePrivateChat()
+        req.userId = uid
+        req.force = false
+        val chat = cast<TdApi.Chat>(sendSync(req, 20))
+        val cid = chat?.id ?: uid
+        savedMessagesChatId = cid
+        return cid
+    }
+
+    fun openChat(chatId: Long) {
+        if (chatId == 0L) return
+        val req = TdApi.OpenChat()
+        req.chatId = chatId
+        send(req, null)
+    }
+
+    fun closeChat(chatId: Long) {
+        if (chatId == 0L) return
+        val req = TdApi.CloseChat()
+        req.chatId = chatId
+        send(req, null)
+    }
+
+    /** Joined Telegram channel or group available to import as a TeleCloud folder. */
+    data class JoinedChat(
+        val chatId: Long,
+        val title: String,
+        val isChannel: Boolean,
+        val isProtected: Boolean,
+        val photoFileId: Int = 0,
+        val photoLocalPath: String = "",
+        val miniThumbBytes: ByteArray? = null
+    )
+
+    /**
+     * Fetches all joined Telegram channels & groups (both Main and Archived chat lists).
+     * Must be called on a background thread.
+     */
+    fun fetchJoinedChannelsAndGroups(): List<JoinedChat> {
+        if (!ensureReady(20)) return emptyList()
+        // Trigger TDLib to load chat lists from Telegram servers (404 = already fully loaded)
+        sendSync(TdApi.LoadChats(TdApi.ChatListMain(), 100), 15)
+        sendSync(TdApi.LoadChats(TdApi.ChatListArchive(), 50), 10)
+
+        val ids = LinkedHashSet<Long>()
+        cast<TdApi.Chats>(sendSync(TdApi.GetChats(TdApi.ChatListMain(), 200), 15))?.chatIds?.forEach { ids.add(it) }
+        cast<TdApi.Chats>(sendSync(TdApi.GetChats(TdApi.ChatListArchive(), 100), 10))?.chatIds?.forEach { ids.add(it) }
+
+        val out = mutableListOf<JoinedChat>()
+        for (id in ids) {
+            if (isMyChat(id)) continue
+            val chat = cast<TdApi.Chat>(sendSync(TdApi.GetChat(id), 8)) ?: continue
+            val title = chat.title?.trim().orEmpty()
+            if (title.isEmpty()) continue
+            val photoSmall = chat.photo?.small
+            val photoId = photoSmall?.id ?: 0
+            val photoPath = photoSmall?.local?.path?.takeIf { photoSmall.local.isDownloadingCompleted } ?: ""
+            val mini = chat.photo?.minithumbnail?.data
+            when (val t = chat.type) {
+                is TdApi.ChatTypeSupergroup -> {
+                    out.add(JoinedChat(chat.id, title, isChannel = t.isChannel, isProtected = chat.hasProtectedContent, photoFileId = photoId, photoLocalPath = photoPath, miniThumbBytes = mini))
+                }
+                is TdApi.ChatTypeBasicGroup -> {
+                    out.add(JoinedChat(chat.id, title, isChannel = false, isProtected = chat.hasProtectedContent, photoFileId = photoId, photoLocalPath = photoPath, miniThumbBytes = mini))
+                }
+                else -> {}
+            }
+        }
+        return out
+    }
+
+    /**
+     * Downloads a TDLib file synchronously with automatic file-reference refresh via GetMessage
+     * if the initial file reference expired (common in channels/groups & restricted chats).
+     */
+    fun downloadFileBlocking(chatId: Long, messageId: Long, fileId: Int, timeoutSec: Long = 300): TdApi.File? {
+        val first = cast<TdApi.File>(sendSync(TdApi.DownloadFile().apply {
+            this.fileId = fileId
+            this.priority = 32
+            this.offset = 0
+            this.limit = 0
+            this.synchronous = true
+        }, timeoutSec))
+        if (first?.local?.isDownloadingCompleted == true && !first.local.path.isNullOrEmpty() && File(first.local.path).exists()) {
+            return first
+        }
+        // Refresh message from server to get a fresh file reference & retry
+        if (chatId != 0L && messageId != 0L) {
+            val freshMsg = cast<TdApi.Message>(sendSync(TdApi.GetMessage(chatId, messageId), 20))
+            val freshFileId = freshMsg?.let { Media.Item.fromMessage(it)?.mainFile()?.id }
+            if (freshFileId != null && freshFileId != 0) {
+                val retry = cast<TdApi.File>(sendSync(TdApi.DownloadFile().apply {
+                    this.fileId = freshFileId
+                    this.priority = 32
+                    this.offset = 0
+                    this.limit = 0
+                    this.synchronous = true
+                }, timeoutSec))
+                if (retry?.local?.isDownloadingCompleted == true && !retry.local.path.isNullOrEmpty() && File(retry.local.path).exists()) {
+                    return retry
+                }
+            }
+        }
+        return first
+    }
 
     /**
      * Decode TDLib minithumbnail (raw JPEG bytes) to a Bitmap.
@@ -157,18 +346,19 @@ object Td {
     private val miniByteCache = ConcurrentHashMap<Int, Bitmap>()
     fun minithumbnail(bytes: ByteArray?, maxDim: Int = 160): Bitmap? {
         if (bytes == null || bytes.isEmpty()) return null
-        val key = bytes.size * 31 + bytes.first()
-        miniByteCache[key]?.let { return it }
+        val key = bytes.contentHashCode()
+        miniByteCache[key]?.let { if (!it.isRecycled) return it }
         return try {
-            val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-            if (bmp != null && bmp.width > maxDim) {
+            val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return null
+            val out = if (bmp.width > maxDim && bmp.height > 0) {
                 val sc = maxDim.toFloat() / bmp.width
-                val scaled = Bitmap.createScaledBitmap(bmp, maxDim, (bmp.height * sc).toInt(), true)
+                val scaled = Bitmap.createScaledBitmap(bmp, maxDim, (bmp.height * sc).toInt().coerceAtLeast(1), true)
                 bmp.recycle()
-                if (miniByteCache.size > 64) miniByteCache.clear()
-                miniByteCache[key] = scaled
                 scaled
             } else bmp
-        } catch (e: Exception) { null }
+            if (miniByteCache.size > 96) miniByteCache.clear()
+            miniByteCache[key] = out
+            out
+        } catch (_: Exception) { null }
     }
 }

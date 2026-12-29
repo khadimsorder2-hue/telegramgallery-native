@@ -1,145 +1,1019 @@
 <?xml version="1.0" encoding="utf-8"?>
 <androidx.coordinatorlayout.widget.CoordinatorLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/mainRoot"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/bg_home_gradient">
+    android:background="@color/app_bg">
+
     <LinearLayout
-        android:id="@+id/homeContent"
+        android:id="@+id/mainContentRoot"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:orientation="vertical">
-        <!-- Header -->
+
+        <!-- Clean Top Header - refined v18.5 -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="horizontal"
             android:gravity="center_vertical"
-            android:paddingLeft="20dp" android:paddingRight="20dp"
-            android:paddingTop="14dp" android:paddingBottom="10dp">
+            android:paddingLeft="20dp"
+            android:paddingRight="12dp"
+            android:paddingTop="16dp"
+            android:paddingBottom="10dp">
+
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/greetingText"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/app_name"
+                    android:textSize="22sp"
+                    android:textStyle="bold"
+                    android:textColor="@color/text_primary_dark"
+                    android:letterSpacing="-0.01" />
+
+                <TextView
+                    android:id="@+id/statusLine"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/status_loading"
+                    android:textSize="12sp"
+                    android:textColor="@color/text_secondary_dark"
+                    android:layout_marginTop="2dp" />
+            </LinearLayout>
+
+            <ImageButton
+                android:id="@+id/searchToggleBtn"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:layout_marginEnd="6dp"
+                android:background="@drawable/bg_header_action_pill"
+                android:src="@drawable/ic_search"
+                android:tint="#E6FFFFFF"
+                android:contentDescription="@string/search_hint"
+                android:padding="10dp" />
+
+            <ImageButton
+                android:id="@+id/settingsBtn"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:layout_marginEnd="6dp"
+                android:background="@drawable/bg_header_action_pill"
+                android:src="@drawable/ic_settings"
+                android:tint="#E6FFFFFF"
+                android:contentDescription="@string/settings"
+                android:padding="10dp" />
+            <FrameLayout
+                android:id="@+id/profileAvatarBtn"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:layout_marginStart="4dp"
+                android:background="@drawable/bg_avatar_ring"
+                android:clickable="true"
+                android:focusable="true"
+                android:foreground="?attr/selectableItemBackgroundBorderless">
+
+                <ImageView
+                    android:id="@+id/profileAvatarImage"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:padding="2dp"
+                    android:scaleType="centerCrop"
+                    android:src="@drawable/ic_settings"
+                    android:contentDescription="Account" />
+
+                <TextView
+                    android:id="@+id/profileAvatarLetter"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:gravity="center"
+                    android:textSize="15sp"
+                    android:textStyle="bold"
+                    android:textColor="@color/white"
+                    android:text="T"
+                    android:visibility="gone" />
+            </FrameLayout>
+
+        </LinearLayout>
+
+        <!-- Collapsible Global Search Pill -->
+        <LinearLayout
+            android:id="@+id/homeSearchBar"
+            android:layout_width="match_parent"
+            android:layout_height="42dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:layout_marginLeft="16dp"
+            android:layout_marginRight="16dp"
+            android:layout_marginBottom="10dp"
+            android:background="@drawable/bg_search_pill"
+            android:paddingLeft="14dp"
+            android:paddingRight="10dp"
+            android:visibility="gone">
+
+            <ImageView
+                android:layout_width="17dp"
+                android:layout_height="17dp"
+                android:src="@drawable/ic_search"
+                android:tint="#88FFFFFF"
+                android:contentDescription="@string/search_hint" />
+
+            <EditText
+                android:id="@+id/homeSearchInput"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:layout_marginLeft="10dp"
+                android:background="@null"
+                android:hint="@string/global_search_hint"
+                android:textColor="@color/white"
+                android:textColorHint="#77FFFFFF"
+                android:textSize="13.5sp"
+                android:singleLine="true"
+                android:imeOptions="actionSearch"
+                android:inputType="text" />
+
+            <ImageButton
+                android:id="@+id/homeSearchCloseBtn"
+                android:layout_width="28dp"
+                android:layout_height="28dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:src="@drawable/ic_close"
+                android:tint="#88FFFFFF"
+                android:contentDescription="@string/cancel" />
+        </LinearLayout>
+
+        <!-- Live Upload / Sync Progress Card (visible ONLY while transferring) -->
+        <LinearLayout
+            android:id="@+id/liveTransferCard"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:layout_marginLeft="16dp"
+            android:layout_marginRight="16dp"
+            android:layout_marginBottom="10dp"
+            android:background="@drawable/bg_hero_card"
+            android:padding="13dp"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
                 android:orientation="horizontal"
                 android:gravity="center_vertical">
-                <FrameLayout
-                    android:layout_width="42dp"
-                    android:layout_height="42dp">
-                    <ImageView
-                        android:id="@+id/avatar"
-                        android:layout_width="42dp"
-                        android:layout_height="42dp"
-                        android:scaleType="centerCrop"
-                        android:src="@drawable/ic_upload"
-                        android:background="@drawable/bg_fab_ring"
-                        android:tint="#B3FFFFFF" />
-                </FrameLayout>
-                <LinearLayout
+
+                <TextView
+                    android:id="@+id/liveTransferTitle"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:orientation="vertical"
-                    android:layout_marginLeft="12dp">
-                    <TextView
-                        android:id="@+id/greetingText"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="@string/app_name"
-                        android:textSize="19sp"
-                        android:textStyle="bold"
-                        android:textColor="@color/appTextPrimary" />
-                    <TextView
-                        android:id="@+id/statusLine"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="@string/status_ready"
-                        android:textSize="12sp"
-                        android:textColor="@color/appTextSecondary"
-                        android:layout_marginTop="1dp" />
-                </LinearLayout>
-            </LinearLayout>
-            <!-- settings entry: icon removed (user request), clean text button -->
-            <TextView
-                android:id="@+id/settingsBtn"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:text="@string/settings"
-                android:textSize="14sp"
-                android:textStyle="bold"
-                android:textColor="@color/appTextSecondary"
-                android:paddingLeft="10dp" android:paddingRight="2dp"
-                android:paddingTop="10dp" android:paddingBottom="10dp" />
-        </LinearLayout>
-        <!-- Storage strip -->
-        <LinearLayout
-            android:id="@+id/storageStrip"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:layout_marginLeft="20dp" android:layout_marginRight="20dp"
-            android:layout_marginBottom="12dp"
-            android:background="@drawable/bg_glass_card"
-            android:padding="14dp"
-            android:gravity="center_vertical">
-            <ImageView
-                android:layout_width="20dp"
-                android:layout_height="20dp"
-                android:src="@drawable/ic_sync"
-                android:tint="@color/appIconTintSoft"
-                android:contentDescription="@string/cloud_storage" />
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:orientation="vertical"
-                android:layout_marginLeft="10dp">
-                <TextView
-                    android:id="@+id/storageText"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="@string/loading"
                     android:textSize="13sp"
                     android:textStyle="bold"
-                    android:textColor="@color/appTextPrimary" />
+                    android:textColor="@color/white"
+                    android:maxLines="1"
+                    android:ellipsize="end" />
+
                 <TextView
-                    android:id="@+id/storageSub"
+                    android:id="@+id/liveTransferPct"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="@string/unlimited_hint"
-                    android:textSize="11sp"
-                    android:textColor="@color/appTextFaint"
-                    android:layout_marginTop="1dp" />
+                    android:textSize="12sp"
+                    android:textStyle="bold"
+                    android:textColor="@color/accent" />
             </LinearLayout>
+
+            <ProgressBar
+                android:id="@+id/liveTransferBar"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="match_parent"
+                android:layout_height="6dp"
+                android:layout_marginTop="8dp"
+                android:max="100"
+                android:progressDrawable="@drawable/bg_progress_modern" />
+
             <TextView
-                android:id="@+id/syncBadge"
+                android:id="@+id/liveTransferMeta"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:textSize="11sp"
+                android:textColor="#B3FFFFFF"
+                android:maxLines="1"
+                android:ellipsize="end" />
+        </LinearLayout>
+
+        <!-- 4-Tab Content Area -->
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1">
+
+            <!-- TAB 0: HOME (Quick Studio Dock + Clean Drive Folders Grid) -->
+            <LinearLayout
+                android:id="@+id/tabHomeContainer"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:orientation="vertical">
+
+                <!-- Premium Live Storage & Cloud Summary Panel (v34.0) -->
+                <LinearLayout
+                    android:id="@+id/homeStorageSummaryCard"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:layout_marginStart="16dp"
+                    android:layout_marginEnd="16dp"
+                    android:layout_marginTop="4dp"
+                    android:layout_marginBottom="12dp"
+                    android:paddingStart="16dp"
+                    android:paddingEnd="16dp"
+                    android:paddingTop="15dp"
+                    android:paddingBottom="15dp"
+                    android:background="@drawable/bg_home_summary_premium"
+                    android:clickable="true"
+                    android:focusable="true">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:gravity="center_vertical">
+
+                        <FrameLayout
+                            android:layout_width="38dp"
+                            android:layout_height="38dp"
+                            android:background="@null"
+                            android:backgroundTint="#1E3A5F">
+
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="match_parent"
+                                android:gravity="center"
+                                android:text="☁️"
+                                android:textSize="18sp" />
+                        </FrameLayout>
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:orientation="vertical"
+                            android:layout_marginStart="11dp">
+
+                            <TextView
+                                android:id="@+id/homeSummaryTitle"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Live Storage &amp; Cloud"
+                                android:textColor="#F8FAFC"
+                                android:textSize="14.5sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/homeSummaryFilesCount"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="1dp"
+                                android:text="-- files · -- folders"
+                                android:textColor="#38BDF8"
+                                android:textSize="12sp"
+                                android:textStyle="bold" />
+                        </LinearLayout>
+
+                        <TextView
+                            android:id="@+id/homeSummaryPctBadge"
+                            android:layout_width="wrap_content"
+                            android:layout_height="26dp"
+                            android:gravity="center"
+                            android:paddingStart="10dp"
+                            android:paddingEnd="10dp"
+                            android:background="@drawable/bg_pill_button_tonal"
+                            android:text="--%"
+                            android:textColor="#38BDF8"
+                            android:textSize="11.5sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+
+                    <ProgressBar
+                        android:id="@+id/homeSummaryStorageBar"
+                        style="?android:attr/progressBarStyleHorizontal"
+                        android:layout_width="match_parent"
+                        android:layout_height="7dp"
+                        android:layout_marginTop="13dp"
+                        android:max="100"
+                        android:progress="0"
+                        android:progressDrawable="@drawable/bg_progress_modern" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:gravity="center_vertical"
+                        android:layout_marginTop="8dp">
+
+                        <TextView
+                            android:id="@+id/homeSummaryStorageText"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="Calculating device storage…"
+                            android:textColor="#CBD5E1"
+                            android:textSize="11.5sp"
+                            android:maxLines="1"
+                            android:ellipsize="end" />
+
+                        <TextView
+                            android:id="@+id/homeSummaryFreeText"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="8dp"
+                            android:text="-- free"
+                            android:textColor="#22C55E"
+                            android:textSize="11.5sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <FrameLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="1">
+
+                <androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+                    android:id="@+id/homeRefresh"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent">
+
+                    <androidx.recyclerview.widget.RecyclerView
+                        android:id="@+id/folderRecycler"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:paddingLeft="12dp"
+                        android:paddingRight="12dp"
+                        android:paddingTop="4dp"
+                        android:paddingBottom="104dp"
+                        android:clipToPadding="false" />
+                </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
+
+                <!-- Shimmer Skeleton -->
+                <LinearLayout
+                    android:id="@+id/homeShimmer"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:paddingLeft="16dp"
+                    android:paddingRight="16dp"
+                    android:paddingTop="8dp"
+                    android:visibility="gone">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:layout_marginBottom="10dp">
+                        <com.md.clouddrive.ShimmerView
+                            android:layout_width="0dp"
+                            android:layout_height="118dp"
+                            android:layout_weight="1"
+                            android:layout_marginEnd="10dp" />
+                        <com.md.clouddrive.ShimmerView
+                            android:layout_width="0dp"
+                            android:layout_height="118dp"
+                            android:layout_weight="1" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal">
+                        <com.md.clouddrive.ShimmerView
+                            android:layout_width="0dp"
+                            android:layout_height="118dp"
+                            android:layout_weight="1"
+                            android:layout_marginEnd="10dp" />
+                        <com.md.clouddrive.ShimmerView
+                            android:layout_width="0dp"
+                            android:layout_height="118dp"
+                            android:layout_weight="1" />
+                    </LinearLayout>
+                </LinearLayout>
+                </FrameLayout>
+            </LinearLayout>
+
+            <!-- TAB 1: RECENTLY SAVED -->
+            <LinearLayout
+                android:id="@+id/tabRecentContainer"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical"
+                    android:paddingLeft="18dp"
+                    android:paddingRight="16dp"
+                    android:paddingTop="4dp"
+                    android:paddingBottom="10dp">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="@string/recently_saved"
+                        android:textSize="15sp"
+                        android:textStyle="bold"
+                        android:textColor="@color/white" />
+
+                    <TextView
+                        android:id="@+id/recentSeeAll"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/see_all"
+                        android:textSize="12.5sp"
+                        android:textStyle="bold"
+                        android:textColor="@color/primary"
+                        android:padding="6dp" />
+                </LinearLayout>
+
+                <androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+                    android:id="@+id/recentRefresh"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="1">
+                    <androidx.recyclerview.widget.RecyclerView
+                        android:id="@+id/recentRecycler"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:paddingLeft="12dp"
+                        android:paddingRight="12dp"
+                        android:paddingBottom="104dp"
+                        android:clipToPadding="false" />
+                </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
+
+                <TextView
+                    android:id="@+id/recentEmptyText"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:text="@string/empty_folder"
+                    android:textColor="@color/text_secondary_dark"
+                    android:textSize="14sp"
+                    android:visibility="gone" />
+            </LinearLayout>
+
+            <!-- TAB 2: GALLERY -->
+            <LinearLayout
+                android:id="@+id/tabGalleryContainer"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <LinearLayout
+                    android:id="@+id/aiGalleryBanner"
+                    android:layout_width="match_parent"
+                    android:layout_height="52dp"
+                    android:layout_marginStart="14dp"
+                    android:layout_marginEnd="14dp"
+                    android:layout_marginTop="4dp"
+                    android:layout_marginBottom="10dp"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical"
+                    android:paddingStart="16dp"
+                    android:paddingEnd="16dp"
+                    android:background="@drawable/bg_ai_banner"
+                    android:foreground="?attr/selectableItemBackground">
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="@string/ai_gallery_banner"
+                        android:textColor="@color/white"
+                        android:textSize="13.5sp"
+                        android:textStyle="bold" />
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/ai_gallery_open"
+                        android:textColor="@color/primary"
+                        android:textSize="12.5sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/galleryTabRecycler"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="1"
+                    android:paddingLeft="12dp"
+                    android:paddingRight="12dp"
+                    android:paddingBottom="104dp"
+                    android:clipToPadding="false" />
+            </LinearLayout>
+
+
+            <!-- TAB 3: STORAGE & LIVE SUMMARY (Dedicated Nav Tab v23.0) -->
+            <androidx.core.widget.NestedScrollView
+                android:id="@+id/tabStorageContainer"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:paddingLeft="14dp"
+                android:paddingRight="14dp"
+                android:paddingTop="4dp"
+                android:paddingBottom="108dp"
+                android:clipToPadding="false"
+                android:visibility="gone">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+
+                    <!-- Hero Live Summary Card -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:background="@drawable/bg_hero_card"
+                        android:padding="16dp"
+                        android:layout_marginBottom="12dp">
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="horizontal"
+                            android:gravity="center_vertical">
+
+                            <TextView
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:text="@string/storage_hub_title"
+                                android:textColor="@color/white"
+                                android:textSize="16sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/storageLivePill"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:background="@drawable/bg_pill_button_tonal"
+                                android:paddingLeft="10dp"
+                                android:paddingRight="10dp"
+                                android:paddingTop="4dp"
+                                android:paddingBottom="4dp"
+                                android:text="@string/storage_live_pill_idle"
+                                android:textColor="@color/accent"
+                                android:textSize="10.5sp"
+                                android:textStyle="bold" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="horizontal"
+                            android:layout_marginTop="14dp">
+
+                            <LinearLayout
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:orientation="vertical"
+                                android:background="@drawable/bg_glass_card"
+                                android:padding="11dp"
+                                android:layout_marginEnd="6dp">
+                                <TextView
+                                    android:id="@+id/storageCloudCount"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="—"
+                                    android:textColor="@color/white"
+                                    android:textSize="18sp"
+                                    android:textStyle="bold" />
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="@string/storage_cloud_files"
+                                    android:textColor="@color/text_secondary_dark"
+                                    android:textSize="10.5sp"
+                                    android:layout_marginTop="2dp" />
+                            </LinearLayout>
+
+                            <LinearLayout
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:orientation="vertical"
+                                android:background="@drawable/bg_glass_card"
+                                android:padding="11dp"
+                                android:layout_marginEnd="6dp">
+                                <TextView
+                                    android:id="@+id/storageCacheSize"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="—"
+                                    android:textColor="#38BDF8"
+                                    android:textSize="18sp"
+                                    android:textStyle="bold" />
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="@string/storage_local_cache"
+                                    android:textColor="@color/text_secondary_dark"
+                                    android:textSize="10.5sp"
+                                    android:layout_marginTop="2dp" />
+                            </LinearLayout>
+
+                            <LinearLayout
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:orientation="vertical"
+                                android:background="@drawable/bg_glass_card"
+                                android:padding="11dp">
+                                <TextView
+                                    android:id="@+id/storageOfflineSize"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="—"
+                                    android:textColor="#22C55E"
+                                    android:textSize="18sp"
+                                    android:textStyle="bold" />
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:text="@string/storage_offline_saved"
+                                    android:textColor="@color/text_secondary_dark"
+                                    android:textSize="10.5sp"
+                                    android:layout_marginTop="2dp" />
+                            </LinearLayout>
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <!-- Visual Segmented Breakdown Card -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:background="@drawable/bg_glass_card"
+                        android:padding="16dp"
+                        android:layout_marginBottom="12dp">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/storage_breakdown_title"
+                            android:textColor="@color/white"
+                            android:textSize="14sp"
+                            android:textStyle="bold" />
+
+                        <com.md.clouddrive.StorageBreakdownBar
+                            android:id="@+id/storageBreakdownBar"
+                            android:layout_width="match_parent"
+                            android:layout_height="12dp"
+                            android:layout_marginTop="12dp"
+                            android:layout_marginBottom="12dp" />
+
+                        <TextView
+                            android:id="@+id/storageLegendText"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:textColor="#D9FFFFFF"
+                            android:textSize="12sp"
+                            android:lineSpacingExtra="5dp" />
+                    </LinearLayout>
+
+                    <!-- Quick Storage Actions 2x2 -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:layout_marginBottom="10dp">
+
+                        <LinearLayout
+                            android:id="@+id/storageActClean"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:orientation="vertical"
+                            android:background="@drawable/bg_glass_card"
+                            android:padding="14dp"
+                            android:layout_marginEnd="5dp">
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="🧹"
+                                android:textSize="20sp" />
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/storage_clean_cache"
+                                android:textColor="@color/white"
+                                android:textSize="13sp"
+                                android:textStyle="bold"
+                                android:layout_marginTop="6dp" />
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Free temp &amp; cache"
+                                android:textColor="@color/text_secondary_dark"
+                                android:textSize="11sp" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:id="@+id/storageActOffline"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:orientation="vertical"
+                            android:background="@drawable/bg_glass_card"
+                            android:padding="14dp"
+                            android:layout_marginStart="5dp">
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="📥"
+                                android:textSize="20sp" />
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/storage_open_offline"
+                                android:textColor="@color/white"
+                                android:textSize="13sp"
+                                android:textStyle="bold"
+                                android:layout_marginTop="6dp" />
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Manage downloads"
+                                android:textColor="@color/text_secondary_dark"
+                                android:textSize="11sp" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal">
+
+                        <LinearLayout
+                            android:id="@+id/storageActDuplicates"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:orientation="vertical"
+                            android:background="@drawable/bg_glass_card"
+                            android:padding="14dp"
+                            android:layout_marginEnd="5dp">
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="✨"
+                                android:textSize="20sp" />
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/storage_open_duplicates"
+                                android:textColor="@color/white"
+                                android:textSize="13sp"
+                                android:textStyle="bold"
+                                android:layout_marginTop="6dp" />
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="AI Smart Gallery"
+                                android:textColor="@color/text_secondary_dark"
+                                android:textSize="11sp" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:id="@+id/storageActQueue"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:orientation="vertical"
+                            android:background="@drawable/bg_glass_card"
+                            android:padding="14dp"
+                            android:layout_marginStart="5dp">
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="📤"
+                                android:textSize="20sp" />
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/storage_open_queue"
+                                android:textColor="@color/white"
+                                android:textSize="13sp"
+                                android:textStyle="bold"
+                                android:layout_marginTop="6dp" />
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Active &amp; retries"
+                                android:textColor="@color/text_secondary_dark"
+                                android:textSize="11sp" />
+                        </LinearLayout>
+                    </LinearLayout>
+                </LinearLayout>
+            </androidx.core.widget.NestedScrollView>
+
+            <!-- TAB 4: MENU (All Extra Features in Premium Homepage-Style Grid) -->
+            <LinearLayout
+                android:id="@+id/tabMenuContainer"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:paddingLeft="18dp"
+                    android:paddingRight="18dp"
+                    android:paddingTop="4dp"
+                    android:paddingBottom="8dp"
+                    android:text="@string/menu_features_title"
+                    android:textSize="15sp"
+                    android:textStyle="bold"
+                    android:textColor="@color/white" />
+
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/menuTabRecycler"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="1"
+                    android:paddingLeft="12dp"
+                    android:paddingRight="12dp"
+                    android:paddingBottom="104dp"
+                    android:clipToPadding="false" />
+            </LinearLayout>
+        </FrameLayout>
+    </LinearLayout>
+
+    <!-- 4-Tab Floating Glass Bottom Navigation Bar (sits below FAB glass scrim when FAB is open) -->
+    <LinearLayout
+        android:id="@+id/floatingNavBar"
+        android:layout_width="match_parent"
+        android:layout_height="62dp"
+        android:layout_gravity="bottom|center_horizontal"
+        android:layout_marginLeft="14dp"
+        android:layout_marginRight="14dp"
+        android:layout_marginBottom="14dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingLeft="6dp"
+        android:paddingRight="6dp"
+        android:background="@drawable/bg_floating_nav"
+        android:elevation="14dp">
+
+        <LinearLayout
+            android:id="@+id/navHome"
+            android:layout_width="0dp"
+            android:layout_height="48dp"
+            android:layout_weight="1"
+            android:orientation="vertical"
+            android:gravity="center"
+            android:background="@drawable/bg_nav_pill_active">
+            <ImageView
+                android:id="@+id/navHomeIcon"
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:src="@drawable/ic_folder"
+                android:tint="@color/primary" />
+            <TextView
+                android:id="@+id/navHomeLabel"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:background="@drawable/bg_chip"
-                android:paddingLeft="10dp" android:paddingRight="10dp"
-                android:paddingTop="4dp" android:paddingBottom="4dp"
-                android:text="@string/sync_off"
+                android:text="@string/nav_home"
+                android:textSize="10.5sp"
+                android:textStyle="bold"
+                android:textColor="@color/primary"
+                android:layout_marginTop="2dp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/navRecent"
+            android:layout_width="0dp"
+            android:layout_height="48dp"
+            android:layout_weight="1"
+            android:orientation="vertical"
+            android:gravity="center">
+            <ImageView
+                android:id="@+id/navRecentIcon"
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:src="@drawable/ic_calendar"
+                android:tint="@color/text_secondary_dark" />
+            <TextView
+                android:id="@+id/navRecentLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/nav_recent"
+                android:textSize="10.5sp"
+                android:textStyle="bold"
+                android:textColor="@color/text_secondary_dark"
+                android:layout_marginTop="2dp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/navGallery"
+            android:layout_width="0dp"
+            android:layout_height="48dp"
+            android:layout_weight="1"
+            android:orientation="vertical"
+            android:gravity="center">
+            <ImageView
+                android:id="@+id/navGalleryIcon"
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:src="@drawable/ic_photo"
+                android:tint="@color/text_secondary_dark" />
+            <TextView
+                android:id="@+id/navGalleryLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/nav_gallery"
+                android:textSize="10.5sp"
+                android:textStyle="bold"
+                android:textColor="@color/text_secondary_dark"
+                android:layout_marginTop="2dp" />
+        </LinearLayout>
+
+
+        <LinearLayout
+            android:id="@+id/navStorage"
+            android:layout_width="0dp"
+            android:layout_height="48dp"
+            android:layout_weight="1"
+            android:orientation="vertical"
+            android:gravity="center">
+            <ImageView
+                android:id="@+id/navStorageIcon"
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:src="@drawable/ic_storage"
+                android:tint="@color/text_secondary_dark" />
+            <TextView
+                android:id="@+id/navStorageLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/nav_storage"
                 android:textSize="10sp"
                 android:textStyle="bold"
-                android:textColor="@color/appTextSecondary" />
+                android:textColor="@color/text_secondary_dark"
+                android:layout_marginTop="2dp" />
         </LinearLayout>
-        <androidx.recyclerview.widget.RecyclerView
-            android:id="@+id/folderRecycler"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:paddingLeft="14dp" android:paddingRight="14dp"
-            android:paddingBottom="96dp"
-            android:clipToPadding="false" />
+
+        <LinearLayout
+            android:id="@+id/navMenu"
+            android:layout_width="0dp"
+            android:layout_height="48dp"
+            android:layout_weight="1"
+            android:orientation="vertical"
+            android:gravity="center">
+            <ImageView
+                android:id="@+id/navMenuIcon"
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:src="@drawable/ic_grid"
+                android:tint="@color/text_secondary_dark" />
+            <TextView
+                android:id="@+id/navMenuLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/nav_menu"
+                android:textSize="10.5sp"
+                android:textStyle="bold"
+                android:textColor="@color/text_secondary_dark"
+                android:layout_marginTop="2dp" />
+        </LinearLayout>
     </LinearLayout>
-    <!-- Frosted-glass scrim: everything except the FAB menu fades behind it -->
+
+    <!-- Full-screen Frosted Glass Transparent Backdrop when FAB is open -->
     <View
-        android:id="@+id/speedScrim"
+        android:id="@+id/fabGlassBackdrop"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="@color/appScrim"
+        android:background="#B8070B12"
+        android:elevation="16dp"
+        android:clickable="true"
+        android:focusable="true"
         android:visibility="gone" />
-    <!-- Speed dial -->
+
+    <!-- FAB Speed Dial (positioned cleanly above Glass Backdrop) -->
     <LinearLayout
         android:id="@+id/speedDial"
         android:layout_width="wrap_content"
@@ -148,48 +1022,48 @@
         android:gravity="end"
         android:layout_gravity="bottom|end"
         android:layout_marginRight="20dp"
-        android:layout_marginBottom="96dp"
+        android:layout_marginBottom="154dp"
+        android:elevation="20dp"
         android:visibility="gone">
-        <!-- 1st: theme mode toggle -->
+
         <LinearLayout
-            android:id="@+id/actionTheme"
+            android:id="@+id/actionImportChannel"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:orientation="horizontal"
             android:gravity="center_vertical"
-            android:layout_marginBottom="14dp">
+            android:layout_marginBottom="12dp">
             <TextView
-                android:id="@+id/speedThemeLabel"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:background="@drawable/bg_speed_label"
                 android:paddingLeft="12dp" android:paddingRight="12dp"
                 android:paddingTop="6dp" android:paddingBottom="6dp"
                 android:layout_marginRight="10dp"
-                android:text="@string/theme_light"
+                android:text="@string/action_import_channel"
                 android:textSize="13sp"
                 android:textStyle="bold"
-                android:textColor="@color/appTextPrimary" />
+                android:textColor="@color/text_primary_dark" />
             <FrameLayout
                 android:layout_width="44dp"
                 android:layout_height="44dp"
                 android:background="@drawable/bg_speed_dial_item">
                 <ImageView
-                    android:id="@+id/speedThemeIcon"
                     android:layout_width="20dp"
                     android:layout_height="20dp"
                     android:layout_gravity="center"
-                    android:src="@drawable/ic_sun"
-                    android:tint="@color/white" />
+                    android:src="@drawable/ic_channel_import"
+                    android:tint="#F59E0B" />
             </FrameLayout>
         </LinearLayout>
+
         <LinearLayout
             android:id="@+id/actionNewFolder"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:orientation="horizontal"
             android:gravity="center_vertical"
-            android:layout_marginBottom="14dp">
+            android:layout_marginBottom="12dp">
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -200,7 +1074,7 @@
                 android:text="@string/action_new_folder"
                 android:textSize="13sp"
                 android:textStyle="bold"
-                android:textColor="@color/appTextPrimary" />
+                android:textColor="@color/text_primary_dark" />
             <FrameLayout
                 android:layout_width="44dp"
                 android:layout_height="44dp"
@@ -213,13 +1087,14 @@
                     android:tint="@color/white" />
             </FrameLayout>
         </LinearLayout>
+
         <LinearLayout
             android:id="@+id/actionSyncFolder"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:orientation="horizontal"
             android:gravity="center_vertical"
-            android:layout_marginBottom="14dp">
+            android:layout_marginBottom="12dp">
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -230,7 +1105,7 @@
                 android:text="@string/action_sync_folder"
                 android:textSize="13sp"
                 android:textStyle="bold"
-                android:textColor="@color/appTextPrimary" />
+                android:textColor="@color/text_primary_dark" />
             <FrameLayout
                 android:layout_width="44dp"
                 android:layout_height="44dp"
@@ -240,16 +1115,16 @@
                     android:layout_height="20dp"
                     android:layout_gravity="center"
                     android:src="@drawable/ic_folder_sync"
-                    android:tint="@color/white" />
+                    android:tint="@color/accent" />
             </FrameLayout>
         </LinearLayout>
+
         <LinearLayout
-            android:id="@+id/actionUpload"
+            android:id="@+id/actionUploadFile"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:orientation="horizontal"
-            android:gravity="center_vertical"
-            android:layout_marginBottom="16dp">
+            android:gravity="center_vertical">
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -257,10 +1132,10 @@
                 android:paddingLeft="12dp" android:paddingRight="12dp"
                 android:paddingTop="6dp" android:paddingBottom="6dp"
                 android:layout_marginRight="10dp"
-                android:text="@string/action_upload_files"
+                android:text="@string/action_upload"
                 android:textSize="13sp"
                 android:textStyle="bold"
-                android:textColor="@color/appTextPrimary" />
+                android:textColor="@color/text_primary_dark" />
             <FrameLayout
                 android:layout_width="44dp"
                 android:layout_height="44dp"
@@ -270,20 +1145,22 @@
                     android:layout_height="20dp"
                     android:layout_gravity="center"
                     android:src="@drawable/ic_upload"
-                    android:tint="@color/white" />
+                    android:tint="@color/primary" />
             </FrameLayout>
         </LinearLayout>
     </LinearLayout>
-    <!-- Main FAB -->
+
+    <!-- Floating + Button (always crisp above Glass Backdrop) -->
     <com.google.android.material.floatingactionbutton.FloatingActionButton
         android:id="@+id/fab"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|end"
-        android:layout_margin="20dp"
-        android:backgroundTint="@color/primary"
+        android:layout_marginRight="18dp"
+        android:layout_marginBottom="88dp"
+        android:elevation="22dp"
         android:src="@drawable/ic_add"
         android:tint="@color/white"
-        android:elevation="8dp"
-        android:contentDescription="@string/upload" />
+        android:backgroundTint="@color/primary"
+        android:contentDescription="@string/action_upload" />
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

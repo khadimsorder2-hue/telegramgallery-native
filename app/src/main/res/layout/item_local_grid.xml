@@ -1,0 +1,169 @@
+<?xml version="1.0" encoding="utf-8"?>
+<com.google.android.material.card.MaterialCardView
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/lfCard"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_margin="1dp"
+    app:cardCornerRadius="14dp"
+    app:cardElevation="0dp"
+    app:cardBackgroundColor="@android:color/transparent"
+    app:strokeWidth="0dp"
+    app:strokeColor="@android:color/transparent"
+    android:foreground="?attr/selectableItemBackgroundBorderless">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:gravity="center_horizontal"
+        android:paddingTop="8dp"
+        android:paddingBottom="10dp"
+        android:paddingStart="4dp"
+        android:paddingEnd="4dp">
+
+        <!-- Pure Big Borderless Icon / Thumbnail Slot (Zero grid box or border) -->
+        <FrameLayout
+            android:layout_width="76dp"
+            android:layout_height="76dp"
+            android:layout_marginBottom="6dp">
+
+            <!-- Rounded Media Thumbnail (Photos & Videos) -->
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/lfThumbCard"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                app:cardCornerRadius="18dp"
+                app:cardElevation="0dp"
+                app:strokeWidth="0dp"
+                app:strokeColor="@android:color/transparent"
+                app:cardBackgroundColor="@android:color/transparent">
+
+                <ImageView
+                    android:id="@+id/lfThumb"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:scaleType="centerCrop"
+                    android:background="@color/thumb_placeholder"
+                    android:contentDescription="@string/photo" />
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- Big Borderless Icon Container (Folders, Audio, Docs, APKs, Archives) -->
+            <LinearLayout
+                android:id="@+id/lfIconBox"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:orientation="vertical"
+                android:gravity="center"
+                android:visibility="gone">
+
+                <FrameLayout
+                    android:id="@+id/lfIconCircle"
+                    android:layout_width="76dp"
+                    android:layout_height="76dp"
+                    android:background="@null">
+
+                    <ImageView
+                        android:id="@+id/lfIcon"
+                        android:layout_width="60dp"
+                        android:layout_height="60dp"
+                        android:layout_gravity="center"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/ic_folder"
+                        android:contentDescription="@string/open_file" />
+                </FrameLayout>
+            </LinearLayout>
+
+            <!-- Play Icon for Videos -->
+            <ImageView
+                android:id="@+id/lfPlayBadge"
+                android:layout_width="26dp"
+                android:layout_height="26dp"
+                android:layout_gravity="center"
+                android:padding="5dp"
+                android:background="@drawable/bg_play_badge"
+                android:src="@drawable/ic_play"
+                android:tint="@color/white"
+                android:visibility="gone"
+                android:contentDescription="@string/video" />
+
+            <!-- Selection Highlight Overlay -->
+            <View
+                android:id="@+id/lfSelectScrim"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="#4D2AABEE"
+                android:visibility="gone" />
+
+            <!-- Top-Left Selection Circle -->
+            <FrameLayout
+                android:id="@+id/lfCheckWrap"
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:layout_gravity="top|start"
+                android:layout_margin="2dp"
+                android:background="@drawable/bg_select_circle"
+                android:visibility="gone">
+
+                <ImageView
+                    android:id="@+id/lfCheckIcon"
+                    android:layout_width="14dp"
+                    android:layout_height="14dp"
+                    android:layout_gravity="center"
+                    android:src="@drawable/ic_check"
+                    android:tint="@color/white"
+                    android:visibility="gone"
+                    android:contentDescription="@string/local_select_mode" />
+            </FrameLayout>
+
+            <!-- Hidden Extension Pill (kept for ViewHolder compatibility, always GONE) -->
+            <TextView
+                android:id="@+id/lfExtBadge"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:visibility="gone" />
+
+            <!-- Top-Right Uploaded / Uploading Status Icon Badge -->
+            <FrameLayout
+                android:id="@+id/lfUploadedBadge"
+                android:layout_width="18dp"
+                android:layout_height="18dp"
+                android:layout_gravity="top|end"
+                android:layout_margin="2dp"
+                android:background="@drawable/bg_uploaded_badge"
+                android:elevation="4dp"
+                android:visibility="gone">
+
+                <ImageView
+                    android:id="@+id/lfUploadedIcon"
+                    android:layout_width="11dp"
+                    android:layout_height="11dp"
+                    android:layout_gravity="center"
+                    android:src="@drawable/ic_cloud_done"
+                    android:tint="@color/white"
+                    android:contentDescription="@string/local_uploaded_badge" />
+            </FrameLayout>
+        </FrameLayout>
+
+        <!-- Clean File / Folder Name Only -->
+        <TextView
+            android:id="@+id/lfName"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:textSize="12.5sp"
+            android:textStyle="bold"
+            android:textColor="@color/text_primary_dark"
+            android:maxLines="2"
+            android:ellipsize="middle"
+            android:lineSpacingMultiplier="1.05" />
+
+        <!-- Hidden Meta (zero extra text in file manager grid) -->
+        <TextView
+            android:id="@+id/lfMeta"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:visibility="gone" />
+    </LinearLayout>
+</com.google.android.material.card.MaterialCardView>
