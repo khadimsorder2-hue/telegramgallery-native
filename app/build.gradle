@@ -11,8 +11,8 @@ android {
         applicationId "com.md.clouddrive"
         minSdk 26
         targetSdk 34
-        versionCode 351
-        versionName "35.1"
+        versionCode 355
+        versionName "35.5"
     }
 
     signingConfigs {

@@ -38,6 +38,9 @@ object WifiShareServer {
     private val requestCount = AtomicInteger(0)
 
     val sharedFiles = CopyOnWriteArrayList<File>()
+    val clipboardTexts = CopyOnWriteArrayList<String>()
+    @Volatile var appContext: android.content.Context? = null
+    @Volatile var onTextReceived: ((String) -> Unit)? = null
 
     @Volatile var port: Int = 8088
         private set
@@ -49,6 +52,7 @@ object WifiShareServer {
         private set
     @Volatile var onRequestServed: ((Int) -> Unit)? = null
     @Volatile var onTransferUpdate: ((TransferState) -> Unit)? = null
+    @Volatile var onFileReceived: ((File) -> Unit)? = null
 
     fun isRunning(): Boolean = running.get()
     fun servedCount(): Int = requestCount.get()
@@ -61,6 +65,14 @@ object WifiShareServer {
 
     fun clearSharedFiles() {
         sharedFiles.clear()
+    }
+
+    fun pushClipboardText(text: String) {
+        val clean = text.trim()
+        if (clean.isNotEmpty()) {
+            clipboardTexts.add(0, clean)
+            while (clipboardTexts.size > 20) clipboardTexts.removeAt(clipboardTexts.size - 1)
+        }
     }
 
     fun localIpAddress(): String {
@@ -177,6 +189,47 @@ object WifiShareServer {
 
             val reqNum = requestCount.incrementAndGet()
             onRequestServed?.invoke(reqNum)
+
+            // Browser 2-Way Instant Text / Clipboard endpoint: POST /text?pin=...
+            if (rawPath == "/text" && method == "POST") {
+                val len = headers["content-length"]?.toIntOrNull()?.coerceIn(0, 65536) ?: 0
+                val buf = ByteArray(len)
+                var read = 0
+                while (read < len) {
+                    val r = rawIn.read(buf, read, len - read)
+                    if (r <= 0) break
+                    read += r
+                }
+                val body = String(buf, 0, read, Charsets.UTF_8).trim()
+                if (body.isNotEmpty()) {
+                    pushClipboardText(body)
+                    try { onTextReceived?.invoke(body) } catch (_: Exception) {}
+                }
+                sendJson(out, 200, """{"ok":true}""")
+                return
+            }
+
+            // Browser Installed Apps Explorer: GET /apps?pin=...
+            if (rawPath == "/apps") {
+                sendHtml(out, 200, "200 OK", renderInstalledAppsPage())
+                return
+            }
+
+            // Direct APK Download from Browser: GET /apk/{packageName}?pin=...
+            if (rawPath.startsWith("/apk/")) {
+                val pkg = URLDecoder.decode(rawPath.removePrefix("/apk/"), "UTF-8").trim()
+                val ctx = appContext
+                val apkFile = try {
+                    val ai = ctx?.packageManager?.getApplicationInfo(pkg, 0)
+                    ai?.sourceDir?.let { File(it) }
+                } catch (_: Exception) { null }
+                if (apkFile != null && apkFile.exists()) {
+                    serveFile(out, apkFile, headers, false)
+                } else {
+                    sendHtml(out, 404, "404 Not Found", "<h3>APK not found</h3>")
+                }
+                return
+            }
 
             // Quick-shared file endpoint by index: /shared/{idx}?pin=...&mode=view|dl
             if (rawPath.startsWith("/shared/")) {
@@ -337,6 +390,7 @@ object WifiShareServer {
                 }
             }
             val safeJsonName = cleanName.replace("\"", "")
+            try { onFileReceived?.invoke(outFile) } catch (_: Exception) {}
             sendJson(out, 200, """{"ok":true,"name":"$safeJsonName","size":$received,"savedTo":"${saveDir.name}"}""")
         } catch (e: Exception) {
             val safeErr = (e.message ?: "Write error").replace("\"", "")
@@ -408,6 +462,7 @@ body{background:#0B111A;color:#F8FAFC;font-family:-apple-system,BlinkMacSystemFo
   <div class="logo">📡 TeleCloud <span class="badge">Wi-Fi Share</span></div>
   <span class="badge" style="background:rgba(34,197,94,.14);color:#4ADE80">${LocalFileScanner.freeSpaceSummary(rootDir)}</span>
   <div class="spacer"></div>
+  <a class="btn2" href="/apps?pin=$sessionPin">📱 Apps</a>
   <a class="btn2" href="/Download/TeleCloud_WiFi?pin=$sessionPin">📥 Received</a>
   <button class="btn2" onclick="copyPortal()">🔗 Copy Link</button>
   <button class="btn" onclick="document.getElementById('upInput').click()">⬆️ Upload</button>
@@ -429,6 +484,28 @@ body{background:#0B111A;color:#F8FAFC;font-family:-apple-system,BlinkMacSystemFo
     </div>
   </div>
 """)
+
+        // 2-Way Live Clipboard / Text Share Box (LocalSend/KDE Connect style)
+        sb.append("""<div class="sec-title"><span>📋 Instant Clipboard / Text Sync</span></div>
+<div style="display:flex;gap:8px;margin-bottom:10px">
+  <input id="clipInput" class="search" style="margin:0;flex:1" placeholder="Paste text or link to send to phone clipboard…">
+  <button class="btn" onclick="sendClip()">Send</button>
+</div>
+<script>
+function sendClip(){
+  var el=document.getElementById('clipInput'); var v=el.value.trim(); if(!v) return;
+  fetch('/text?pin=$sessionPin',{method:'POST',body:v}).then(function(){el.value='';location.reload();});
+}
+function copyTxt(t){navigator.clipboard&&navigator.clipboard.writeText(t);}
+</script>""")
+        if (clipboardTexts.isNotEmpty()) {
+            sb.append("""<div style="display:flex;flex-direction:column;gap:6px;margin-bottom:16px">""")
+            for (txt in clipboardTexts.take(5)) {
+                val esc = htmlEsc(txt)
+                sb.append("""<div class="card" style="padding:10px 14px"><div style="flex:1;font-size:13px;word-break:break-word">$esc</div><button class="pill p-view" onclick="copyTxt(this.previousSibling.textContent)">📋 Copy</button></div>""")
+            }
+            sb.append("</div>")
+        }
 
         // Quick-shared files section (if user picked files in Send mode)
         if (sharedFiles.isNotEmpty() && relPath.isEmpty()) {
@@ -645,5 +722,51 @@ async function uploadFiles(files){
             }
         }
         return map
+    }
+
+    private fun renderInstalledAppsPage(): String {
+        val sb = StringBuilder()
+        sb.append("""<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TeleCloud Apps — Wi-Fi Share</title>
+<style>
+body{margin:0;background:#0B111A;color:#F8FAFC;font-family:-apple-system,Segoe UI,Roboto,sans-serif}
+.top{display:flex;align-items:center;gap:10px;padding:14px 18px;background:#101A28;position:sticky;top:0;z-index:10}
+.btn2{background:#1B2A3E;color:#E2E8F0;border:none;border-radius:10px;padding:8px 14px;text-decoration:none;font-size:13px;font-weight:700}
+.wrap{max-width:960px;margin:0 auto;padding:16px}
+.search{width:100%;box-sizing:border-box;padding:11px 14px;border-radius:12px;border:none;background:#142030;color:#fff;font-size:14px;margin-bottom:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
+.card{display:flex;align-items:center;gap:12px;background:#131E2E;border-radius:16px;padding:12px}
+.name{font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sub{font-size:11.5px;color:#94A3B8;margin-top:2px}
+.dl{display:inline-block;margin-top:6px;background:#2AABEE;color:#fff;text-decoration:none;padding:5px 11px;border-radius:9px;font-size:12px;font-weight:700}
+</style></head><body>
+<div class="top">
+  <a class="btn2" href="/?pin=$sessionPin">← Back to Files</a>
+  <div style="font-weight:800;font-size:16px">📱 Installed Apps</div>
+</div>
+<div class="wrap">
+  <input class="search" id="aq" placeholder="Search installed apps on phone…" oninput="filterApps()">
+  <div class="grid" id="appGrid">
+""")
+        val ctx = appContext
+        val pm = ctx?.packageManager
+        val list = try { pm?.getInstalledApplications(0) ?: emptyList() } catch (_: Exception) { emptyList() }
+        val userApps = list.filter { (it.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) == 0 }
+            .sortedBy { try { pm?.getApplicationLabel(it).toString().lowercase(Locale.US) } catch (_: Exception) { it.packageName } }
+        for (ai in userApps) {
+            val src = ai.sourceDir ?: continue
+            val f = File(src)
+            if (!f.exists()) continue
+            val name = try { pm?.getApplicationLabel(ai).toString() ?: ai.packageName } catch (_: Exception) { ai.packageName }
+            val ver = try { pm?.getPackageInfo(ai.packageName, 0)?.versionName ?: "" } catch (_: Exception) { "" }
+            val sz = formatSize(f.length())
+            val dl = "/apk/${URLEncoder.encode(ai.packageName, "UTF-8")}?pin=$sessionPin"
+            sb.append("""<div class="card app-item" data-name="${htmlEsc(name.lowercase(Locale.US))} ${htmlEsc(ai.packageName.lowercase(Locale.US))}"><div style="font-size:28px">📦</div><div style="min-width:0;flex:1"><div class="name">${htmlEsc(name)}</div><div class="sub">v${htmlEsc(ver)} · $sz</div><a class="dl" href="$dl" download="${htmlEsc(name)}.apk">⬇ Download APK</a></div></div>""")
+        }
+        sb.append("""</div></div>
+<script>
+function filterApps(){var q=document.getElementById('aq').value.toLowerCase();document.querySelectorAll('.app-item').forEach(function(el){el.style.display=el.dataset.name.indexOf(q)>=0?'flex':'none';});}
+</script></body></html>""")
+        return sb.toString()
     }
 }

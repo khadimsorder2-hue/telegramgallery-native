@@ -77,7 +77,7 @@ class LocalFilesActivity : AppCompatActivity() {
     private var activeMode: LocalFileScanner.FilterMode = LocalFileScanner.FilterMode.BROWSE
     private var searchQuery = ""
     private var sortMode = 0 // 0=Newest, 1=Oldest, 2=Largest, 3=Smallest, 4=Name A-Z
-    private var gridCols = 3
+    private var gridCols = 2
     private var showHidden = false
 
     private val scanGen = AtomicInteger(0)
@@ -158,7 +158,7 @@ class LocalFilesActivity : AppCompatActivity() {
                 }
             }
         }
-        gridCols = 3
+        gridCols = getSharedPreferences("telecloud_local_grid", MODE_PRIVATE).getInt("cols", 2).coerceIn(2, 4)
         gridLm = GridLayoutManager(this, gridCols)
         gridView.layoutManager = gridLm
         gridView.setHasFixedSize(true)
@@ -167,6 +167,7 @@ class LocalFilesActivity : AppCompatActivity() {
         adapter = LocalGridAdapter()
         gridView.adapter = adapter
         attachPinchZoomGrid()
+        attachDragMultiSelect()
         attachFastScroller()
 
         gridView.addOnScrollListener(object : RecyclerView.OnScrollListener() {
@@ -216,6 +217,7 @@ class LocalFilesActivity : AppCompatActivity() {
 
         findViewById<View>(R.id.lfSelectClose).setOnClickListener { exitSelectMode() }
         findViewById<View>(R.id.lfSelectAllBtn).setOnClickListener { toggleSelectAll() }
+        findViewById<View>(R.id.lfInvertSelectBtn)?.setOnClickListener { invertSelection() }
         findViewById<View>(R.id.lfBatchUploadBtn).apply {
             UiPolish.attachSpringPress(this, 0.95f)
             setOnClickListener { uploadSelectedFiles() }
@@ -242,6 +244,7 @@ class LocalFilesActivity : AppCompatActivity() {
         LocalUploadTracker.addListener(uploadStatusListener)
 
         buildCategoryChips()
+        buildQuickFolderTabs()
         updatePermissionBanner()
         checkInitialPermissions()
         loadEntries()
@@ -263,6 +266,107 @@ class LocalFilesActivity : AppCompatActivity() {
 
     private fun attachFastScroller() {
         me.zhanghai.android.fastscroll.FastScrollerBuilder(gridView).useMd2Style().build()
+    }
+
+    private fun attachDragMultiSelect() {
+        var lastDragPos = -1
+        gridView.addOnItemTouchListener(object : RecyclerView.SimpleOnItemTouchListener() {
+            override fun onInterceptTouchEvent(rv: RecyclerView, e: android.view.MotionEvent): Boolean {
+                if (!selectMode || e.pointerCount > 1) return false
+                when (e.actionMasked) {
+                    android.view.MotionEvent.ACTION_MOVE -> {
+                        val child = rv.findChildViewUnder(e.x, e.y) ?: return false
+                        val pos = rv.getChildAdapterPosition(child)
+                        if (pos != RecyclerView.NO_POSITION && pos != lastDragPos) {
+                            lastDragPos = pos
+                            val item = displayed.getOrNull(pos)
+                            if (item != null && !item.isDir && !selectedPaths.contains(item.path)) {
+                                selectedPaths.add(item.path)
+                                updateSelectionDock()
+                                adapter.notifyItemChanged(pos)
+                                UiPolish.hapticTick(child)
+                            }
+                        }
+                    }
+                    android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
+                        lastDragPos = -1
+                    }
+                }
+                return false
+            }
+        })
+    }
+
+    private fun buildQuickFolderTabs() {
+        val row = findViewById<LinearLayout>(R.id.lfQuickTabsRow) ?: return
+        row.removeAllViews()
+        val dp = resources.displayMetrics.density
+        val light = ThemeHelper.isLight(this)
+        val accent = ThemeHelper.accentColor(this)
+        val primary = LocalFileScanner.primaryRoot()
+
+        val tabs = mutableListOf<Pair<String, File>>(
+            "📱 Internal" to primary,
+            "⬇ Downloads" to File(primary, "Download"),
+            "📷 DCIM" to File(primary, "DCIM"),
+            "📄 Documents" to File(primary, "Documents"),
+            "💬 Telegram" to File(primary, "Telegram")
+        )
+        // Add external SD card if mounted
+        try {
+            val extDirs = getExternalFilesDirs(null)
+            for (d in extDirs) {
+                val p = d?.absolutePath ?: continue
+                val idx = p.indexOf("/Android/data")
+                if (idx > 0) {
+                    val root = File(p.substring(0, idx))
+                    if (root.exists() && root.absolutePath != primary.absolutePath) {
+                        tabs.add("💾 SD Card" to root)
+                        break
+                    }
+                }
+            }
+        } catch (_: Exception) {}
+
+        for ((label, target) in tabs) {
+            if (!target.exists()) continue
+            val isCurrent = activeMode == LocalFileScanner.FilterMode.BROWSE &&
+                currentDir.absolutePath.equals(target.absolutePath, ignoreCase = true)
+            val pill = TextView(this).apply {
+                text = label
+                textSize = 11.5f
+                setTypeface(null, Typeface.BOLD)
+                setTextColor(
+                    when {
+                        isCurrent -> Color.WHITE
+                        light -> ThemeHelper.TEXT_PRIMARY_LIGHT
+                        else -> Color.parseColor("#CBD5E1")
+                    }
+                )
+                background = when {
+                    isCurrent -> ThemeHelper.roundedRect(accent, 14f * dp)
+                    light -> ThemeHelper.roundedRect(ThemeHelper.SURFACE_TONAL_LIGHT, 14f * dp)
+                    else -> ThemeHelper.roundedRect(Color.parseColor("#162232"), 14f * dp)
+                }
+                setPadding((11 * dp).toInt(), (5 * dp).toInt(), (11 * dp).toInt(), (5 * dp).toInt())
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { marginEnd = (6 * dp).toInt() }
+                setOnClickListener {
+                    activeMode = LocalFileScanner.FilterMode.BROWSE
+                    currentDir = target
+                    if (!target.absolutePath.startsWith(activeRoot.absolutePath)) {
+                        activeRoot = target
+                    }
+                    exitSelectMode()
+                    buildCategoryChips()
+                    buildQuickFolderTabs()
+                    loadEntries()
+                }
+            }
+            UiPolish.attachSpringPress(pill, 0.94f)
+            row.addView(pill)
+        }
     }
 
     private fun checkInitialPermissions() {
@@ -350,17 +454,29 @@ class LocalFilesActivity : AppCompatActivity() {
         loadEntries()
     }
 
-    private fun cycleGridColumns() {
-        gridCols = when (gridCols) {
-            2 -> 3
-            3 -> 4
-            4 -> 5
-            else -> 2
-        }
+    private fun setGridColumns(cols: Int) {
+        val clamped = cols.coerceIn(2, 4)
+        if (clamped == gridCols && gridLm.spanCount == clamped) return
+        gridCols = clamped
+        getSharedPreferences("telecloud_local_grid", MODE_PRIVATE).edit().putInt("cols", gridCols).apply()
         gridLm.spanCount = gridCols
         UiPolish.hapticTick(gridView)
         adapter.notifyDataSetChanged()
-        PremiumToast.make(this, "$gridCols columns", Toast.LENGTH_SHORT).show()
+        val label = when (gridCols) {
+            2 -> "2 Columns • Large Icons"
+            3 -> "3 Columns • Medium Icons"
+            else -> "4 Columns • Compact"
+        }
+        PremiumToast.make(this, label, Toast.LENGTH_SHORT).show()
+    }
+
+    private fun cycleGridColumns() {
+        val next = when (gridCols) {
+            2 -> 3
+            3 -> 4
+            else -> 2
+        }
+        setGridColumns(next)
     }
 
     private fun showSortSheet() {
@@ -615,18 +731,43 @@ class LocalFilesActivity : AppCompatActivity() {
     }
 
     private fun promptBatchRename(files: List<File>) {
-        PremiumSheet.showInput(
+        val sampleExt = files.firstOrNull()?.extension?.takeIf { it.isNotBlank() }?.let { ".$it" } ?: ""
+        val today = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).format(java.util.Date())
+        PremiumSheet.showOptions(
             this,
-            "Batch Rename (${files.size} files)",
-            "Enter prefix (e.g. Trip -> Trip_01.jpg, Trip_02.jpg)",
-            "Prefix",
-            "File",
-            "Rename All"
-        ) { prefix ->
-            val count = LocalFileOps.batchRename(files, prefix)
-            PremiumToast.make(this, "Renamed $count file(s)", Toast.LENGTH_SHORT).show()
-            exitSelectMode()
-            loadEntries()
+            "Bulk Rename (${files.size} files)",
+            "Choose a naming pattern",
+            "✏️",
+            listOf(
+                PremiumSheet.OptionItem("Prefix + Number", "Preview: Trip_01$sampleExt, Trip_02$sampleExt", "🔢"),
+                PremiumSheet.OptionItem("Date + Original Name", "Preview: ${today}_${files.firstOrNull()?.name ?: "file$sampleExt"}", "📅")
+            )
+        ) { which ->
+            if (which == 0) {
+                PremiumSheet.showInput(
+                    this,
+                    "Prefix + Number (${files.size} files)",
+                    "e.g. Trip -> Trip_01$sampleExt, Trip_02$sampleExt",
+                    "Prefix",
+                    "File",
+                    "Rename All"
+                ) { prefix ->
+                    val count = LocalFileOps.batchRename(files, prefix)
+                    PremiumToast.make(this, "Renamed $count file(s)", Toast.LENGTH_SHORT).show()
+                    exitSelectMode()
+                    loadEntries()
+                }
+            } else {
+                var renamed = 0
+                for (f in files) {
+                    val parent = f.parentFile ?: continue
+                    val target = LocalFileOps.uniqueTarget(parent, "${today}_${f.name}")
+                    if (try { f.renameTo(target) } catch (_: Exception) { false }) renamed++
+                }
+                PremiumToast.make(this, "Renamed $renamed file(s) with date prefix", Toast.LENGTH_SHORT).show()
+                exitSelectMode()
+                loadEntries()
+            }
         }
     }
 
@@ -1080,20 +1221,12 @@ class LocalFilesActivity : AppCompatActivity() {
             object : android.view.ScaleGestureDetector.SimpleOnScaleGestureListener() {
                 override fun onScale(d: android.view.ScaleGestureDetector): Boolean {
                     scaleAccum *= d.scaleFactor
-                    if (scaleAccum > 1.22f && gridCols > 2) {
-                        gridCols -= 1
+                    if (scaleAccum > 1.18f && gridCols > 2) {
                         scaleAccum = 1f
-                        gridLm.spanCount = gridCols
-                        UiPolish.hapticTick(gridView)
-                        adapter.notifyDataSetChanged()
-                        PremiumToast.make(this@LocalFilesActivity, "$gridCols columns", Toast.LENGTH_SHORT).show()
-                    } else if (scaleAccum < 0.80f && gridCols < 5) {
-                        gridCols += 1
+                        setGridColumns(gridCols - 1)
+                    } else if (scaleAccum < 0.84f && gridCols < 4) {
                         scaleAccum = 1f
-                        gridLm.spanCount = gridCols
-                        UiPolish.hapticTick(gridView)
-                        adapter.notifyDataSetChanged()
-                        PremiumToast.make(this@LocalFilesActivity, "$gridCols columns", Toast.LENGTH_SHORT).show()
+                        setGridColumns(gridCols + 1)
                     }
                     return true
                 }
@@ -1213,11 +1346,12 @@ class LocalFilesActivity : AppCompatActivity() {
     // Open Any Local File In-App
     // ------------------------------------------------------------------
 
-    private fun openEntry(entry: LocalFileScanner.LocalEntry) {
+    private fun openEntry(entry: LocalFileScanner.LocalEntry, sourceView: View? = null) {
         if (entry.isDir) {
             currentDir = entry.file
             activeMode = LocalFileScanner.FilterMode.BROWSE
             searchInput.setText("")
+            buildQuickFolderTabs()
             loadEntries()
             return
         }
@@ -1240,14 +1374,16 @@ class LocalFilesActivity : AppCompatActivity() {
                 PremiumSheet.OptionItem("Open", "Preview with TeleCloud viewer", "👁️"),
                 PremiumSheet.OptionItem("Upload to Cloud", "Send to a TeleCloud folder now", "☁️"),
                 PremiumSheet.OptionItem("Share", "System share sheet", "📤"),
+                PremiumSheet.OptionItem("Checksum (MD5 / SHA-256)", "Verify file integrity or compare hash", "🔐"),
                 PremiumSheet.OptionItem("Select more", "Multi-select then bulk upload", "☑️")
             )
         ) { which ->
             when (which) {
-                0 -> openLocalFile(entry)
+                0 -> openLocalFile(entry, sourceView)
                 1 -> uploadSingleToCloud(entry)
                 2 -> shareSingleFile(entry)
-                3 -> {
+                3 -> ChecksumHelper.showChecksumSheet(this, entry.file)
+                4 -> {
                     selectMode = true
                     selectedPaths.add(entry.path)
                     updateSelectionDock()
@@ -1257,7 +1393,7 @@ class LocalFilesActivity : AppCompatActivity() {
         }
     }
 
-    private fun openLocalFile(entry: LocalFileScanner.LocalEntry) {
+    private fun openLocalFile(entry: LocalFileScanner.LocalEntry, sourceView: View? = null) {
         when (entry.category) {
             "image", "video", "audio" -> {
                 val mediaSiblings = displayed.filter {
@@ -1265,7 +1401,7 @@ class LocalFilesActivity : AppCompatActivity() {
                 }
                 val paths = mediaSiblings.map { it.path }
                 val idx = mediaSiblings.indexOfFirst { it.path == entry.path }.coerceAtLeast(0)
-                LocalMediaViewerActivity.open(this, paths, idx)
+                LocalMediaViewerActivity.open(this, paths, idx, sourceView)
             }
             "pdf" -> PdfViewerActivity.open(this, entry.path, entry.name)
             "archive" -> {
@@ -1313,6 +1449,7 @@ class LocalFilesActivity : AppCompatActivity() {
 
         inner class VH(v: View) : RecyclerView.ViewHolder(v) {
             val card: MaterialCardView = v.findViewById(R.id.lfCard)
+            val iconSlot: View? = v.findViewById(R.id.lfIconSlot)
             val thumbCard: View? = v.findViewById(R.id.lfThumbCard)
             val thumb: ImageView = v.findViewById(R.id.lfThumb)
             val iconBox: View = v.findViewById(R.id.lfIconBox)
@@ -1338,6 +1475,36 @@ class LocalFilesActivity : AppCompatActivity() {
             val item = displayed[position]
             val isSel = selectedPaths.contains(item.path)
 
+            val dp = resources.displayMetrics.density
+            val (slotDp, iconDp, textSp) = when (gridCols) {
+                2 -> Triple(112, 88, 13.5f)
+                3 -> Triple(76, 60, 12.5f)
+                else -> Triple(58, 46, 11f)
+            }
+            val slotPx = (slotDp * dp).toInt()
+            val iconPx = (iconDp * dp).toInt()
+            h.iconSlot?.layoutParams?.let { lp ->
+                if (lp.width != slotPx || lp.height != slotPx) {
+                    lp.width = slotPx
+                    lp.height = slotPx
+                    h.iconSlot.layoutParams = lp
+                }
+            }
+            h.iconCircle.layoutParams?.let { lp ->
+                if (lp.width != slotPx || lp.height != slotPx) {
+                    lp.width = slotPx
+                    lp.height = slotPx
+                    h.iconCircle.layoutParams = lp
+                }
+            }
+            h.icon.layoutParams?.let { lp ->
+                if (lp.width != iconPx || lp.height != iconPx) {
+                    lp.width = iconPx
+                    lp.height = iconPx
+                    h.icon.layoutParams = lp
+                }
+            }
+            h.name.textSize = textSp
             h.name.text = item.name
             h.name.setTextColor(
                 if (ThemeHelper.isLight(this@LocalFilesActivity)) ThemeHelper.TEXT_PRIMARY_LIGHT
@@ -1448,7 +1615,7 @@ class LocalFilesActivity : AppCompatActivity() {
                 if (selectMode && !item.isDir) {
                     toggleItemSelection(item)
                 } else {
-                    openEntry(item)
+                    openEntry(item, h.itemView)
                 }
             }
             h.itemView.setOnLongClickListener {
@@ -1487,10 +1654,27 @@ class LocalFilesActivity : AppCompatActivity() {
         }
     }
 
+    private fun invertSelection() {
+        val selectable = displayed.filter { !it.isDir }.map { it.path }
+        if (selectable.isEmpty()) return
+        val next = LinkedHashSet<String>()
+        for (p in selectable) {
+            if (!selectedPaths.contains(p)) next.add(p)
+        }
+        selectedPaths.clear()
+        selectedPaths.addAll(next)
+        if (selectedPaths.isEmpty()) exitSelectMode()
+        else {
+            updateSelectionDock()
+            adapter.notifyDataSetChanged()
+        }
+    }
+
     private fun showFolderLongPressOptions(entry: LocalFileScanner.LocalEntry) {
         val opts = listOf(
             PremiumSheet.OptionItem("Open Folder", "Browse inside ${entry.name}", "📂"),
             PremiumSheet.OptionItem("Upload All Files Inside", "Pick a Cloud folder and upload contents", "☁️"),
+            PremiumSheet.OptionItem("Zip & Upload Folder", "Auto-compress into ${entry.name}.zip & upload", "📦"),
             PremiumSheet.OptionItem("Delete Folder", "Remove folder & its files from device", "🗑️", isDanger = true)
         )
         PremiumSheet.showOptions(this, entry.name, "${entry.childCount} items", "📁", opts) { which ->
@@ -1505,6 +1689,20 @@ class LocalFilesActivity : AppCompatActivity() {
                     }
                 }
                 2 -> {
+                    val zipOut = File(cacheDir, "${entry.name}_${System.currentTimeMillis() % 10000}.zip")
+                    PremiumToast.make(this, "Zipping ${entry.name}…", Toast.LENGTH_SHORT).show()
+                    LocalFileOps.compressToZip(listOf(entry.file), zipOut) { ok, err ->
+                        runOnUiThread {
+                            if (isFinishing || isDestroyed) return@runOnUiThread
+                            if (ok && zipOut.exists()) {
+                                CloudFolderPicker.show(this, listOf(zipOut)) { _, _ -> adapter.notifyDataSetChanged() }
+                            } else {
+                                PremiumToast.make(this, err ?: "Could not zip folder", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    }
+                }
+                3 -> {
                     PremiumSheet.showConfirm(
                         this,
                         "Delete Folder?",

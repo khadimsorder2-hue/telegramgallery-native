@@ -178,7 +178,7 @@ class VideoGestureTouchHelper(
     private val edgeMarginPx = 24f * density
     private val handler = Handler(Looper.getMainLooper())
 
-    private enum class DragMode { NONE, BRIGHTNESS, VOLUME, SEEK }
+    private enum class DragMode { NONE, BRIGHTNESS, VOLUME, SEEK, DISMISS }
     private var dragMode = DragMode.NONE
     private var downX = 0f
     private var downY = 0f
@@ -366,7 +366,14 @@ class VideoGestureTouchHelper(
 
                 if (dragMode == DragMode.NONE) {
                     if (abs(dy) > touchSlop * 1.3f && abs(dy) > abs(dx) * 1.3f) {
-                        dragMode = if (downX < w * 0.5f) DragMode.BRIGHTNESS else DragMode.VOLUME
+                        // Center zone swipe-down dismisses the player; left/right zones keep brightness/volume
+                        dragMode = if (dy < 0f && downX in (w * 0.36f)..(w * 0.64f)) {
+                            DragMode.DISMISS
+                        } else if (downX < w * 0.5f) {
+                            DragMode.BRIGHTNESS
+                        } else {
+                            DragMode.VOLUME
+                        }
                         v.parent?.requestDisallowInterceptTouchEvent(true)
                     } else if (abs(dx) > touchSlop * 1.5f && abs(dx) > abs(dy) * 1.3f) {
                         val dur = playerProvider()?.duration ?: 0L
@@ -411,11 +418,31 @@ class VideoGestureTouchHelper(
                             onShowHud("${VideoPlaybackStore.formatMs(pendingSeekPos)}  ($sign${deltaSec}s)")
                         }
                     }
+                    DragMode.DISMISS -> {
+                        val pullDown = (-dy).coerceAtLeast(0f)
+                        val threshold = 110f * density
+                        val progress = (pullDown / (threshold * 1.6f)).coerceIn(0f, 1f)
+                        playerViewProvider()?.translationY = pullDown * 0.55f
+                        playerViewProvider()?.alpha = (1f - progress * 0.45f).coerceIn(0.45f, 1f)
+                        if (pullDown >= threshold) {
+                            onShowHud("↓ Release to close")
+                        }
+                    }
                     DragMode.NONE -> Unit
                 }
             }
 
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                if (dragMode == DragMode.DISMISS) {
+                    val pullDown = (event.y - downY).coerceAtLeast(0f)
+                    val pv = playerViewProvider()
+                    if (event.actionMasked == MotionEvent.ACTION_UP && pullDown >= 110f * density) {
+                        activity.finish()
+                    } else {
+                        pv?.animate()?.translationY(0f)?.alpha(1f)?.setDuration(160L)?.start()
+                        onHideHudDelayed(150L)
+                    }
+                }
                 if (inSpeedBoost) {
                     inSpeedBoost = false
                     playerProvider()?.playbackParameters = PlaybackParameters(previousSpeed)

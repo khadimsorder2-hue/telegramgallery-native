@@ -188,8 +188,36 @@ class WifiShareActivity : AppCompatActivity() {
         tabReceive.setOnClickListener { activeTab = 1; refreshReceivedList(); renderTabs() }
         tabQr.setOnClickListener { activeTab = 2; renderTabs() }
 
+        WifiShareServer.appContext = applicationContext
+        WifiShareServer.onTextReceived = { text ->
+            runOnUiThread {
+                if (!isFinishing && !isDestroyed) {
+                    val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    cm.setPrimaryClip(ClipData.newPlainText("TeleCloud Wi-Fi Text", text))
+                    PremiumToast.make(this, "📋 Copied text from browser to clipboard!", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
         findViewById<View>(R.id.wsPickFilesBtn).setOnClickListener {
             pickShareFiles.launch(arrayOf("*/*"))
+        }
+        findViewById<View>(R.id.wsPickAppsBtn)?.setOnClickListener {
+            AppManagerActivity.open(this, wifiPickMode = true)
+        }
+        findViewById<View>(R.id.wsSendClipBtn)?.setOnClickListener {
+            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            val clip = cm.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString().orEmpty()
+            PremiumSheet.showInput(
+                this,
+                "Send Text / Clipboard to Browser",
+                "Appears instantly on the Wi-Fi Share web page",
+                "Paste text or link…",
+                clip,
+                "Send"
+            ) { txt ->
+                WifiShareServer.pushClipboardText(txt)
+                PremiumToast.make(this, "Text sent to Wi-Fi portal 📋", Toast.LENGTH_SHORT).show()
+            }
         }
         clearSendBtn.setOnClickListener {
             WifiShareServer.clearSharedFiles()
@@ -250,6 +278,13 @@ class WifiShareActivity : AppCompatActivity() {
             }
         }
 
+        WifiShareServer.onFileReceived = { file ->
+            runOnUiThread {
+                if (!isFinishing && !isDestroyed) {
+                    PremiumToast.make(this, "Received ${file.name} via Wi-Fi", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
         WifiShareServer.onTransferUpdate = { st ->
             runOnUiThread {
                 if (!isFinishing && !isDestroyed) {

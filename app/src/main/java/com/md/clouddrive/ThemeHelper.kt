@@ -67,10 +67,20 @@ object ThemeHelper {
 
     fun isLight(ctx: Context): Boolean = Prefs.isLightTheme(ctx)
 
-    fun accentColor(ctx: Context): Int = try {
-        Color.parseColor(Prefs.accentColorHex(ctx))
-    } catch (_: Exception) {
-        0xFF2AABEE.toInt()
+    fun accentColor(ctx: Context): Int {
+        val hex = Prefs.accentColorHex(ctx)
+        if (hex.equals("dynamic", ignoreCase = true) && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+            return try {
+                androidx.core.content.ContextCompat.getColor(ctx, android.R.color.system_accent1_500)
+            } catch (_: Exception) {
+                0xFF2AABEE.toInt()
+            }
+        }
+        return try {
+            Color.parseColor(hex)
+        } catch (_: Exception) {
+            0xFF2AABEE.toInt()
+        }
     }
 
     fun applyLightToDialog(ctx: Context, root: View?) {
@@ -117,15 +127,35 @@ object ThemeHelper {
         }
     }
 
+    fun isAmoled(ctx: Context): Boolean = Prefs.theme(ctx) == 3
+
     fun applyActivitySkin(activity: Activity) {
         if (isAlwaysDarkActivity(activity)) return
         applySystemBars(activity)
         val content = activity.findViewById<View>(android.R.id.content) ?: return
         val accent = accentColor(activity)
         applyAccentToTree(content, accent, isLight(activity))
+        if (isAmoled(activity)) {
+            content.setBackgroundColor(Color.BLACK)
+            applyAmoledTree(content)
+            return
+        }
         if (!isLight(activity)) return
         content.setBackgroundColor(BG_LIGHT)
         applyLightTree(content, onAccentSurface = false)
+    }
+
+    private fun applyAmoledTree(view: View?) {
+        if (view == null) return
+        val bg = view.background
+        if (bg is ColorDrawable && DARK_BG_COLORS.contains(bg.color)) {
+            view.setBackgroundColor(Color.BLACK)
+        }
+        if (view is ViewGroup) {
+            for (i in 0 until view.childCount) {
+                applyAmoledTree(view.getChildAt(i))
+            }
+        }
     }
 
     private fun applyAccentToTree(view: View?, accent: Int, light: Boolean) {

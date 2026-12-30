@@ -209,7 +209,31 @@
                 android:text="1.0×"
                 android:textSize="11sp"
                 android:textStyle="bold"
-                android:textColor="@color/accent" />
+                android:textColor="@color/accent"
+                android:visibility="gone" />
+
+            <ImageButton
+                android:id="@+id/lmvQuickRotateBtn"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:layout_marginStart="8dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:padding="7dp"
+                android:src="@drawable/ic_rotate_right"
+                android:tint="@color/white"
+                android:contentDescription="@string/rotate_photo" />
+
+            <TextView
+                android:id="@+id/lmvPlayerOptionsBtn"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:layout_marginStart="2dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:gravity="center"
+                android:text="⋮"
+                android:textSize="22sp"
+                android:textStyle="bold"
+                android:textColor="@color/white" />
         </LinearLayout>
 
         <!-- Pro Tools Quick Strip -->
@@ -341,6 +365,7 @@
 
         <!-- Action Row -->
         <LinearLayout
+            android:id="@+id/lmvActionRow"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="horizontal"

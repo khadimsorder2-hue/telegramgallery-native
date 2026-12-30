@@ -113,6 +113,7 @@ class MainActivity : AppCompatActivity() {
     private var fabGlassBackdrop: View? = null
     private var mainContentRoot: View? = null
     private var floatingNavBar: View? = null
+    private var miniAudioController: MiniAudioBarController? = null
 
     private val tdUpdateHandler: (TdApi.Object) -> Unit = { obj ->
         if (obj is TdApi.UpdateNewMessage && obj.message.isOutgoing) {
@@ -211,13 +212,7 @@ class MainActivity : AppCompatActivity() {
         liveCard.setOnClickListener { UploadActivity.openMonitor(this) }
 
         findViewById<View>(R.id.searchToggleBtn).setOnClickListener {
-            if (homeSearchBar.visibility == View.VISIBLE) {
-                homeSearchBar.visibility = View.GONE
-                homeSearchInput.setText("")
-            } else {
-                homeSearchBar.visibility = View.VISIBLE
-                homeSearchInput.requestFocus()
-            }
+            UnifiedSearchActivity.open(this)
         }
         findViewById<View>(R.id.homeSearchCloseBtn).setOnClickListener {
             homeSearchInput.setText("")
@@ -291,6 +286,10 @@ class MainActivity : AppCompatActivity() {
         navGalleryBtn.setOnClickListener { switchNavTab(2) }
         navStorageBtn.setOnClickListener { switchNavTab(3) }
         navMenuBtn.setOnClickListener { switchNavTab(4) }
+        val savedStartTab = getSharedPreferences("telecloud_prefs_v355", MODE_PRIVATE).getInt("default_start_tab", 0)
+        if (savedStartTab in 1..4) {
+            navHomeBtn.post { switchNavTab(savedStartTab) }
+        }
         listOf(navHomeBtn, navRecentBtn, navGalleryBtn, navStorageBtn, navMenuBtn).forEach {
             UiPolish.attachSpringPress(it, 0.93f)
         }
@@ -394,6 +393,7 @@ class MainActivity : AppCompatActivity() {
         fabGlassBackdrop = findViewById(R.id.fabGlassBackdrop)
         mainContentRoot = findViewById(R.id.mainContentRoot)
         floatingNavBar = findViewById(R.id.floatingNavBar)
+        miniAudioController = MiniAudioBarController(this).also { it.attach() }
         fabGlassBackdrop?.setOnClickListener { if (speedOpen) closeSpeed() }
 
         findViewById<ImageButton>(R.id.settingsBtn).setOnClickListener {
@@ -574,6 +574,41 @@ class MainActivity : AppCompatActivity() {
         })
         menuFeatures.add(MenuFeature("🌐", "Remote URL → Cloud", "Fetch direct links to Cloud", "#38BDF8") {
             StudioRemoteUrlActivity.open(this)
+        })
+        menuFeatures.add(MenuFeature("📦", "Installed Apps", "Backup APK to Cloud or Wi-Fi", "#22C55E") {
+            AppManagerActivity.open(this)
+        })
+        menuFeatures.add(MenuFeature("📝", "Cloud Notes", "Markdown notes synced to TG", "#F59E0B") {
+            CloudNotesActivity.open(this)
+        })
+        menuFeatures.add(MenuFeature("🖼️", "Screenshots", "Organizer & duplicate cleaner", "#00D4A8") {
+            ScreenshotManagerActivity.open(this)
+        })
+        menuFeatures.add(MenuFeature("📍", "Places Map", "Photos grouped by GPS city", "#3B82F6") {
+            PlacesGalleryActivity.open(this)
+        })
+        menuFeatures.add(MenuFeature("✨", "On This Day", "Cloud memories & slideshow", "#EC4899") {
+            MemoriesActivity.open(this)
+        })
+        menuFeatures.add(MenuFeature("🔗", "Saved Links", "Bookmarks from Telegram", "#38BDF8") {
+            SavedLinksActivity.open(this)
+        })
+        menuFeatures.add(MenuFeature("🎬", "Stream Video URL", "Play MP4 / M3U8 links", "#8B5CF6") {
+            PremiumSheet.showInput(
+                this,
+                "Stream Video URL",
+                "Paste any direct HTTP/HTTPS MP4, MKV, or M3U8 stream link",
+                "https://...",
+                "",
+                "Play Now"
+            ) { url ->
+                val clean = url.trim()
+                if (clean.startsWith("http://", true) || clean.startsWith("https://", true)) {
+                    StreamUrlPlayerActivity.open(this, clean)
+                } else {
+                    PremiumToast.make(this, "Enter a valid http:// or https:// URL", Toast.LENGTH_SHORT).show()
+                }
+            }
         })
         menuFeatures.add(MenuFeature("✨", "AI Smart Gallery", "People, OCR & Duplicates", "#6C5CE7") {
             startActivity(Intent(this, AiGalleryActivity::class.java))
@@ -779,6 +814,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        miniAudioController?.detach()
         Td.removeUpdateHandler(tdUpdateHandler)
         Td.removeFileListener(fileListener)
         UploadQueue.removeListener(transferListener)
@@ -1588,12 +1624,18 @@ class MainActivity : AppCompatActivity() {
 
         private fun showFolderOptions(f: Prefs.CloudFolder) {
             val isLocked = Prefs.isFolderLocked(this@MainActivity, f.chatId)
+            val isOfflinePinned = OfflinePinManager.isPinned(this@MainActivity, f.chatId)
             val opts = mutableListOf(
                 PremiumSheet.OptionItem("Customize Folder", "Rename, change icon, photo & accent color", "🎨"),
                 PremiumSheet.OptionItem(
                     if (f.pinned) "Unpin Folder" else "Pin to Top",
                     if (f.pinned) "Remove from pinned top" else "Keep this folder first on Home",
                     "📌"
+                ),
+                PremiumSheet.OptionItem(
+                    if (isOfflinePinned) "Offline Pinned (ON)" else "Keep Folder Offline",
+                    if (isOfflinePinned) "Cached locally (500 MB cap) • Tap to unpin" else "Cache recent files locally for offline viewing",
+                    if (isOfflinePinned) "✅" else "📥"
                 ),
                 PremiumSheet.OptionItem("Move Up", "Shift folder earlier in grid", "⬆️"),
                 PremiumSheet.OptionItem("Move Down", "Shift folder later in grid", "⬇️"),
@@ -1626,10 +1668,18 @@ class MainActivity : AppCompatActivity() {
                         ).show()
                         load(silent = true)
                     }
-                    2 -> if (Prefs.moveFolder(this@MainActivity, f.chatId, -1)) load(silent = true)
-                    3 -> if (Prefs.moveFolder(this@MainActivity, f.chatId, 1)) load(silent = true)
-                    4 -> pickFiles(f.chatId)
-                    5 -> {
+                    2 -> {
+                        val nowOffline = OfflinePinManager.togglePin(this@MainActivity, f.chatId)
+                        PremiumToast.make(
+                            this@MainActivity,
+                            if (nowOffline) "Caching ${f.title} for offline access (500 MB cap)" else "Offline pin removed for ${f.title}",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                    3 -> if (Prefs.moveFolder(this@MainActivity, f.chatId, -1)) load(silent = true)
+                    4 -> if (Prefs.moveFolder(this@MainActivity, f.chatId, 1)) load(silent = true)
+                    5 -> pickFiles(f.chatId)
+                    6 -> {
                         val nowLocked = Prefs.toggleFolderLock(this@MainActivity, f.chatId)
                         PremiumToast.make(
                             this@MainActivity,
@@ -1638,12 +1688,12 @@ class MainActivity : AppCompatActivity() {
                         ).show()
                         adapter.notifyDataSetChanged()
                     }
-                    6 -> {
+                    7 -> {
                         Prefs.removeFolder(this@MainActivity, f.chatId)
                         PremiumToast.make(this@MainActivity, R.string.folder_removed, Toast.LENGTH_SHORT).show()
                         load(silent = true)
                     }
-                    7 -> deleteCloudFolder(f)
+                    8 -> deleteCloudFolder(f)
                 }
             }
         }

@@ -375,12 +375,15 @@ class ViewerActivity : AppCompatActivity() {
 
     private var activeStreamFileId: Int = 0
     private var streamRetryMsgId: Long = 0L
+    private var activeBoundMsgId: Long = 0L
+    private var lastSelectedPos: Int = -1
 
     private fun releasePlayer() {
         persistCurrentPlaybackPos()
         TransferNotificationHelper.clearBgAudioNotification(this)
         val prevStreamId = activeStreamFileId
         activeStreamFileId = 0
+        activeBoundMsgId = 0L
         if (prevStreamId > 0 && !DownloadTracker.isActiveFile(prevStreamId)) {
             Td.send(TdApi.CancelDownloadFile(prevStreamId, false), null)
         }
@@ -390,6 +393,41 @@ class ViewerActivity : AppCompatActivity() {
         exoPlayer?.release()
         exoPlayer = null
         premiumLoading.stopSpin()
+    }
+
+    private fun applyOrientationResizeMode(pv: PlayerView?, orientation: Int = resources.configuration.orientation) {
+        val view = pv ?: return
+        if (orientation == Configuration.ORIENTATION_LANDSCAPE) {
+            resizeIdx = 2 // Landscape Fill/Zoom mode
+            view.resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+        } else {
+            resizeIdx = 0 // Portrait Fit mode
+            view.resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+        }
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        val cur = currentItem()
+        if (cur?.isVideo == true || cur?.isVideoDocument == true) {
+            applyOrientationResizeMode(activeVideoHolder?.playerView, newConfig.orientation)
+        }
+    }
+
+    private fun startActivePageMediaIfNeeded(pos: Int) {
+        if (isFinishing || isDestroyed) return
+        if (pos != pager.currentItem) return
+        val item = items.getOrNull(pos) ?: return
+        if (!item.isVideo && !item.isVideoDocument && !item.isAudio) return
+        if (exoPlayer != null && activeBoundMsgId == item.messageId) return
+        val rv = pager.getChildAt(0) as? RecyclerView ?: return
+        val vh = rv.findViewHolderForAdapterPosition(pos) as? ViewerAdapter.VH ?: return
+        if (item.isVideo || item.isVideoDocument) {
+            startExoPlayerFor(item, vh, null)
+            setChromeVisible(true)
+        } else if (item.isAudio) {
+            startExoPlayerFor(item, null, vh)
+        }
     }
 
     private fun loadItems() {
@@ -482,6 +520,9 @@ class ViewerActivity : AppCompatActivity() {
                 updateHeader(start)
                 registerPageCb()
                 prepareItem(items.getOrNull(start))
+                lastSelectedPos = start
+                prefetchNeighbors(start)
+                pager.post { startActivePageMediaIfNeeded(start) }
             }
             return
         }
@@ -524,6 +565,9 @@ class ViewerActivity : AppCompatActivity() {
                     updateHeader(start)
                     registerPageCb()
                     prepareItem(items.getOrNull(start))
+                    lastSelectedPos = start
+                    prefetchNeighbors(start)
+                    pager.post { startActivePageMediaIfNeeded(start) }
                 }
                 return
             }
@@ -554,6 +598,9 @@ class ViewerActivity : AppCompatActivity() {
                 updateHeader(start)
                 registerPageCb()
                 prepareItem(items.getOrNull(start))
+                lastSelectedPos = start
+                prefetchNeighbors(start)
+                pager.post { startActivePageMediaIfNeeded(start) }
             }
             return
         }
@@ -568,8 +615,10 @@ class ViewerActivity : AppCompatActivity() {
                 adapter.notifyDataSetChanged()
                 filmstripAdapter.notifyDataSetChanged()
                 updateHeader(0)
+                lastSelectedPos = 0
                 registerPageCb()
                 prepareItem(item)
+                pager.post { startActivePageMediaIfNeeded(0) }
             }
         }
     }
@@ -622,14 +671,23 @@ class ViewerActivity : AppCompatActivity() {
         pageCbRegistered = true
         pager.registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
             override fun onPageSelected(position: Int) {
+                val item = items.getOrNull(position)
+                if (position == lastSelectedPos && item != null && activeBoundMsgId == item.messageId && exoPlayer != null) {
+                    return
+                }
+                lastSelectedPos = position
                 releasePlayer()
                 activePhotoView = null
                 isLocked = false
                 setChromeVisible(true)
                 updateHeader(position)
-                prepareItem(items.getOrNull(position))
+                prepareItem(item)
                 prefetchNeighbors(position)
-                adapter.notifyItemChanged(position)
+                if (item?.isVideo == true || item?.isVideoDocument == true || item?.isAudio == true) {
+                    pager.post { startActivePageMediaIfNeeded(position) }
+                } else {
+                    adapter.notifyItemChanged(position)
+                }
             }
         })
     }
@@ -1558,12 +1616,14 @@ class ViewerActivity : AppCompatActivity() {
             .build()
         val player = ExoPlayer.Builder(this).setLoadControl(loadControl).build()
         exoPlayer = player
+        activeBoundMsgId = item.messageId
         activeVideoHolder = videoHolder
         activeAudioHolder = audioHolder
 
         if (videoHolder != null) {
+            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR
             videoHolder.playerView.player = player
-            videoHolder.playerView.resizeMode = resizeModes[resizeIdx]
+            applyOrientationResizeMode(videoHolder.playerView)
         }
 
         if (!localPath.isNullOrEmpty()) {
@@ -1572,6 +1632,11 @@ class ViewerActivity : AppCompatActivity() {
             videoHolder?.streamModeBadge?.text = "● Offline"
         } else {
             activeStreamFileId = file.id
+            loadingOverlay.visibility = View.VISIBLE
+            premiumLoading.resetIndeterminate()
+            premiumLoading.startSpin()
+            loadingPct.text = getString(R.string.streaming_ready)
+            loadingSub.text = if (expectedSize > 0L) Media.formatBytes(expectedSize) else ""
             val streamUri = TdLibDataSource.buildUri(file.id, expectedSize, itemChatId, item.messageId)
             val source = ProgressiveMediaSource.Factory(TdLibDataSource.Factory())
                 .createMediaSource(MediaItem.fromUri(streamUri))
@@ -1587,11 +1652,7 @@ class ViewerActivity : AppCompatActivity() {
         player.addListener(object : Player.Listener {
             override fun onVideoSizeChanged(videoSize: androidx.media3.common.VideoSize) {
                 if (videoSize.width > 0 && videoSize.height > 0) {
-                    requestedOrientation = if (videoSize.width > videoSize.height) {
-                        ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-                    } else {
-                        ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-                    }
+                    applyOrientationResizeMode(videoHolder?.playerView)
                 }
             }
             override fun onPlaybackStateChanged(state: Int) {
@@ -1888,7 +1949,13 @@ class ViewerActivity : AppCompatActivity() {
                     holder.videoContainer.visibility = View.VISIBLE
                     wireVideoControls(holder)
                     if (position == pager.currentItem) {
-                        startExoPlayerFor(item, holder, null)
+                        if (exoPlayer == null || activeBoundMsgId != item.messageId) {
+                            startExoPlayerFor(item, holder, null)
+                        } else {
+                            activeVideoHolder = holder
+                            holder.playerView.player = exoPlayer
+                            applyOrientationResizeMode(holder.playerView)
+                        }
                         setChromeVisible(true)
                     }
                 }
@@ -1968,14 +2035,22 @@ class ViewerActivity : AppCompatActivity() {
                 showHud(getString(R.string.player_unlocked))
             }
             holder.videoSeek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                private var scrubStartMs = 0L
                 override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
                     if (fromUser) {
                         val p = exoPlayer ?: return
                         val dur = p.duration
-                        if (dur > 0L) p.seekTo((dur * progress) / 1000L)
+                        if (dur > 0L) {
+                            val target = (dur * progress) / 1000L
+                            p.seekTo(target)
+                            val deltaSec = (target - scrubStartMs) / 1000L
+                            val sign = if (deltaSec >= 0L) "+" else "-"
+                            showHud("${VideoPlaybackStore.formatMs(target)} / ${VideoPlaybackStore.formatMs(dur)}  (${sign}${kotlin.math.abs(deltaSec)}s)")
+                        }
                     }
                 }
                 override fun onStartTrackingTouch(sb: SeekBar?) {
+                    scrubStartMs = exoPlayer?.currentPosition ?: 0L
                     uiHandler.removeCallbacks(hideControlsRunnable)
                 }
                 override fun onStopTrackingTouch(sb: SeekBar?) {
@@ -2300,9 +2375,14 @@ class ViewerActivity : AppCompatActivity() {
             }
         }
         if (!isLocalMode() && cur != null) {
-            val isFav = Prefs.isFavorite(this, chatIdFor(cur), cur.messageId)
+            val cid = chatIdFor(cur)
+            val isFav = Prefs.isFavorite(this, cid, cur.messageId)
             addTile(if (isFav) "⭐" else "☆", "Favorite", if (isFav) "Saved" else "Add", isFav) {
                 toggleFavoriteCurrent()
+            }
+            val itemTags = TagManager.tagsFor(this, cid, cur.messageId)
+            addTile("🏷️", "Tags", if (itemTags.isEmpty()) "Add Tag" else "${itemTags.size} Active", itemTags.isNotEmpty()) {
+                TagManager.showTagSheet(this, cid, cur.messageId, cur.fileName())
             }
         }
         addTile("📤", "Share", "Send File") {

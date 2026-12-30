@@ -58,14 +58,18 @@ class LocalMediaViewerActivity : AppCompatActivity() {
         @Volatile
         private var sessionPaths: List<String> = emptyList()
 
-        fun open(ctx: Context, paths: List<String>, startIndex: Int) {
+        fun open(ctx: Context, paths: List<String>, startIndex: Int, sourceView: View? = null) {
             sessionPaths = paths.toList()
-            ctx.startActivity(Intent(ctx, LocalMediaViewerActivity::class.java).apply {
+            val intent = Intent(ctx, LocalMediaViewerActivity::class.java).apply {
                 putExtra(X_START_INDEX, startIndex.coerceIn(0, (paths.size - 1).coerceAtLeast(0)))
                 if (paths.isNotEmpty()) {
                     putExtra(X_SINGLE_PATH, paths[startIndex.coerceIn(0, paths.size - 1)])
                 }
-            })
+            }
+            val opts = if (sourceView != null && sourceView.width > 0 && sourceView.height > 0) {
+                android.app.ActivityOptions.makeScaleUpAnimation(sourceView, 0, 0, sourceView.width, sourceView.height).toBundle()
+            } else null
+            ctx.startActivity(intent, opts)
         }
     }
 
@@ -89,6 +93,13 @@ class LocalMediaViewerActivity : AppCompatActivity() {
     private lateinit var timeCurrent: TextView
     private lateinit var timeTotal: TextView
     private lateinit var speedBtn: TextView
+    private lateinit var quickRotateBtn: ImageButton
+    private lateinit var playerOptionsBtn: View
+    private lateinit var proToolsScroll: View
+    private lateinit var actionRow: View
+    private lateinit var infoTopBtn: View
+    private var isMuted = false
+    private var isLoopOne = false
 
     // Pro Tools Pills
     private lateinit var aspectBtn: TextView
@@ -227,6 +238,18 @@ class LocalMediaViewerActivity : AppCompatActivity() {
         timeCurrent = findViewById(R.id.lmvTimeCurrent)
         timeTotal = findViewById(R.id.lmvTimeTotal)
         speedBtn = findViewById(R.id.lmvSpeedBtn)
+        quickRotateBtn = findViewById(R.id.lmvQuickRotateBtn)
+        playerOptionsBtn = findViewById(R.id.lmvPlayerOptionsBtn)
+        proToolsScroll = findViewById(R.id.lmvProToolsScroll)
+        actionRow = findViewById(R.id.lmvActionRow)
+        infoTopBtn = findViewById(R.id.lmvInfoBtn)
+        quickRotateBtn.setOnClickListener {
+            val isLand = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+            requestedOrientation = if (isLand) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            scheduleAutoHideChrome()
+        }
+        playerOptionsBtn.setOnClickListener { showLocalVideoOptionsGrid() }
 
         aspectBtn = findViewById(R.id.lmvAspectBtn)
         snapBtn = findViewById(R.id.lmvSnapBtn)
@@ -240,6 +263,7 @@ class LocalMediaViewerActivity : AppCompatActivity() {
         applySystemBarInsets()
 
         seekBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            private var scrubStartMs = 0L
             override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
                 if (fromUser) {
                     val p = exoPlayer ?: return
@@ -248,10 +272,14 @@ class LocalMediaViewerActivity : AppCompatActivity() {
                         val target = (dur * progress) / 1000L
                         timeCurrent.text = VideoPlaybackStore.formatMs(target)
                         p.seekTo(target)
+                        val deltaSec = (target - scrubStartMs) / 1000L
+                        val sign = if (deltaSec >= 0L) "+" else "-"
+                        showHud("${VideoPlaybackStore.formatMs(target)} / ${VideoPlaybackStore.formatMs(dur)}  (${sign}${kotlin.math.abs(deltaSec)}s)", 900L)
                     }
                 }
             }
             override fun onStartTrackingTouch(sb: SeekBar?) {
+                scrubStartMs = exoPlayer?.currentPosition ?: 0L
                 userScrubbingSeekBar = true
                 uiHandler.removeCallbacks(autoHideChromeRunnable)
             }
@@ -646,18 +674,32 @@ class LocalMediaViewerActivity : AppCompatActivity() {
         val isImage = cat == "image"
 
         seekRow.visibility = if (isVideo || isAudio) View.VISIBLE else View.GONE
-        aspectBtn.visibility = if (isVideo) View.VISIBLE else View.GONE
-        snapBtn.visibility = if (isVideo) View.VISIBLE else View.GONE
-        lockBtn.visibility = if (isVideo) View.VISIBLE else View.GONE
+        quickRotateBtn.visibility = if (isVideo) View.VISIBLE else View.GONE
+        playerOptionsBtn.visibility = if (isVideo) View.VISIBLE else View.GONE
+        speedBtn.visibility = if (isAudio) View.VISIBLE else View.GONE
+
+        // Ultra-clean Video Player UI: hide cluttered bottom/top strips for videos (all options in ⋮ menu)
+        proToolsScroll.visibility = if (isVideo) View.GONE else View.VISIBLE
+        actionRow.visibility = if (isVideo) View.GONE else View.VISIBLE
+        infoTopBtn.visibility = if (isVideo) View.GONE else View.VISIBLE
+        if (isVideo) {
+            requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR
+        } else {
+            requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        }
+
+        aspectBtn.visibility = View.GONE
+        snapBtn.visibility = View.GONE
+        lockBtn.visibility = View.GONE
 
         rotateBtn.visibility = if (isImage) View.VISIBLE else View.GONE
         slideshowBtn.visibility = if (isImage && files.size > 1) View.VISIBLE else View.GONE
         privacyShareBtn.visibility = if (isImage) View.VISIBLE else View.GONE
-        maxBrightBtn.visibility = if (isImage || isVideo) View.VISIBLE else View.GONE
+        maxBrightBtn.visibility = if (isImage) View.VISIBLE else View.GONE
 
         when (val st = LocalUploadTracker.statusOf(this, f)) {
             is LocalUploadTracker.Status.Uploaded -> {
-                uploadedPill.visibility = View.VISIBLE
+                uploadedPill.visibility = if (isVideo) View.GONE else View.VISIBLE
                 uploadedPillText.text = getString(R.string.local_uploaded_badge)
                 uploadIcon.setImageResource(R.drawable.ic_cloud_done)
                 uploadText.text = getString(R.string.local_upload_again)
@@ -680,10 +722,150 @@ class LocalMediaViewerActivity : AppCompatActivity() {
         }
     }
 
+    private fun applyLocalOrientationResize(pv: PlayerView?, orientation: Int = resources.configuration.orientation) {
+        val view = pv ?: return
+        if (orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE) {
+            resizeModeIdx = 1 // Landscape Fill/Zoom
+            view.resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+        } else {
+            resizeModeIdx = 0 // Portrait Fit
+            view.resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+        }
+    }
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        val cat = currentFile()?.let { LocalFileScanner.classifyExt(it.extension.lowercase(Locale.US)) }
+        if (cat == "video") {
+            applyLocalOrientationResize(activePlayerView, newConfig.orientation)
+        }
+    }
+
+    private fun showLocalVideoOptionsGrid() {
+        val f = currentFile() ?: return
+        val d = resources.displayMetrics.density
+        val (dlg, body, _) = PremiumSheet.create(
+            this,
+            f.name,
+            "Local Video  •  ${Media.formatBytes(f.length())}",
+            "🎬"
+        )
+        val grid = GridLayout(this).apply {
+            columnCount = 3
+            setPadding(0, (4 * d).toInt(), 0, (6 * d).toInt())
+        }
+        fun addTile(emoji: String, label: String, sub: String, active: Boolean = false, onClick: () -> Unit) {
+            val tile = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = android.view.Gravity.CENTER
+                setPadding((6 * d).toInt(), (11 * d).toInt(), (6 * d).toInt(), (11 * d).toInt())
+                background = if (active) {
+                    android.graphics.drawable.GradientDrawable().apply {
+                        cornerRadius = 16 * d
+                        setColor(0x282AABEE)
+                    }
+                } else null
+                layoutParams = GridLayout.LayoutParams().apply {
+                    width = 0
+                    height = GridLayout.LayoutParams.WRAP_CONTENT
+                    columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
+                    setMargins((3 * d).toInt(), (3 * d).toInt(), (3 * d).toInt(), (3 * d).toInt())
+                }
+                setOnClickListener {
+                    dlg.dismiss()
+                    onClick()
+                }
+            }
+            tile.addView(TextView(this).apply {
+                text = emoji; textSize = 24f; gravity = android.view.Gravity.CENTER
+            })
+            tile.addView(TextView(this).apply {
+                text = label; textSize = 12f; setTypeface(null, android.graphics.Typeface.BOLD)
+                setTextColor(Color.WHITE); gravity = android.view.Gravity.CENTER
+                setPadding(0, (5 * d).toInt(), 0, 0)
+            })
+            tile.addView(TextView(this).apply {
+                text = sub; textSize = 10f
+                setTextColor(if (active) 0xFF38BDF8.toInt() else 0xFF94A3B8.toInt())
+                gravity = android.view.Gravity.CENTER
+            })
+            UiPolish.attachSpringPress(tile, 0.92f)
+            grid.addView(tile)
+        }
+
+        val resizeNames = arrayOf("Fit", "Fill", "Stretch")
+        addTile("⚡", "Speed", "${speeds[speedIdx]}x", speedIdx != 2) {
+            PremiumSheet.showSingleChoice(
+                this,
+                getString(R.string.playback_speed),
+                null,
+                speeds.map { "${it}x" },
+                speedIdx
+            ) { which ->
+                speedIdx = which
+                val spd = speeds[speedIdx]
+                exoPlayer?.playbackParameters = PlaybackParameters(spd)
+                speedBtn.text = "${spd}×"
+                showHud("Speed ${spd}x")
+            }
+        }
+        addTile("📐", "Resize", resizeNames[resizeModeIdx % 3]) {
+            resizeModeIdx = (resizeModeIdx + 1) % 3
+            activePlayerView?.resizeMode = when (resizeModeIdx) {
+                1 -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                2 -> AspectRatioFrameLayout.RESIZE_MODE_FILL
+                else -> AspectRatioFrameLayout.RESIZE_MODE_FIT
+            }
+            showHud("Resize: ${resizeNames[resizeModeIdx]}")
+        }
+        addTile("🔁", "Loop", if (isLoopOne) "ON" else "OFF", isLoopOne) {
+            isLoopOne = !isLoopOne
+            exoPlayer?.repeatMode = if (isLoopOne) androidx.media3.common.Player.REPEAT_MODE_ONE else androidx.media3.common.Player.REPEAT_MODE_OFF
+            showHud(if (isLoopOne) "Loop ON" else "Loop OFF")
+        }
+        addTile(if (isMuted) "🔇" else "🔊", "Audio", if (isMuted) "Muted" else "On", isMuted) {
+            isMuted = !isMuted
+            exoPlayer?.volume = if (isMuted) 0f else 1f
+            showHud(if (isMuted) "Muted" else "Unmuted")
+        }
+        addTile("🔒", "Lock", "Touch Lock") {
+            lockBtn.performClick()
+        }
+        addTile("🔄", "Rotate", "Portrait/Land") {
+            quickRotateBtn.performClick()
+        }
+        addTile("📸", "Snapshot", "Save Frame") {
+            snapBtn.performClick()
+        }
+        addTile("☀️", "Bright", if (maxBrightOn) "Max" else "Auto", maxBrightOn) {
+            maxBrightBtn.performClick()
+        }
+        addTile("☁️", "Upload", "To Cloud") {
+            uploadBtn.performClick()
+        }
+        addTile("📤", "Share", "Send File") {
+            findViewById<View>(R.id.lmvShareBtn).performClick()
+        }
+        addTile("↗️", "Open With", "External") {
+            findViewById<View>(R.id.lmvOpenWithBtn).performClick()
+        }
+        addTile("ℹ️", "Info", "Details") {
+            infoTopBtn.performClick()
+        }
+        addTile("🗑️", "Delete", "Remove") {
+            findViewById<View>(R.id.lmvDeleteBtn).performClick()
+        }
+        body.addView(grid)
+        dlg.show()
+    }
+
     private fun ensurePlayer(): ExoPlayer {
         val existing = exoPlayer
         if (existing != null) return existing
-        return ExoPlayer.Builder(this).build().also { exoPlayer = it }
+        val loadControl = androidx.media3.exoplayer.DefaultLoadControl.Builder()
+            .setBufferDurationsMs(10_000, 35_000, 250, 750)
+            .build()
+        return ExoPlayer.Builder(this).setLoadControl(loadControl).build().also { exoPlayer = it }
     }
 
     private fun saveActiveVideoPosition() {
@@ -736,11 +918,7 @@ class LocalMediaViewerActivity : AppCompatActivity() {
         activeVideoKey = key
 
         holder.playerView.player = player
-        holder.playerView.resizeMode = when (resizeModeIdx) {
-            1 -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
-            2 -> AspectRatioFrameLayout.RESIZE_MODE_FILL
-            else -> AspectRatioFrameLayout.RESIZE_MODE_FIT
-        }
+        applyLocalOrientationResize(holder.playerView)
         holder.centerControls.visibility = if (chromeVisible && !controlsLocked) View.VISIBLE else View.GONE
         holder.centerControls.alpha = if (chromeVisible && !controlsLocked) 1f else 0f
 

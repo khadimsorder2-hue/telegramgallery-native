@@ -381,6 +381,7 @@ class SettingsActivity : AppCompatActivity() {
         toggleRow(R.drawable.ic_view, getString(R.string.haptics),
             getString(R.string.haptics_desc), Prefs.K_HAPTICS)
         val accentList = listOf(
+            "Material You (Wallpaper)" to "dynamic",
             "Telegram Blue" to "#2AABEE",
             "Emerald Mint" to "#00D4A8",
             "Royal Violet" to "#7C4DFF",
@@ -392,7 +393,8 @@ class SettingsActivity : AppCompatActivity() {
         row(R.drawable.ic_star, "Accent Color", "Personalize highlight & glow color", value = curAccentName) { rowView, _ ->
             val opts = accentList.map { (name, hex) ->
                 val sel = hex.equals(Prefs.accentColorHex(this), true)
-                PremiumSheet.OptionItem(name, hex, "🎨", badge = if (sel) "Active" else null)
+                val sub = if (hex == "dynamic") "Follows Android 12+ wallpaper palette" else hex
+                PremiumSheet.OptionItem(name, sub, "🎨", badge = if (sel) "Active" else null)
             }
             PremiumSheet.showOptions(this, "Accent Color", "Choose your preferred highlight color", "🎨", opts) { idx ->
                 val (name, hex) = accentList[idx]
@@ -400,6 +402,21 @@ class SettingsActivity : AppCompatActivity() {
                 rowView.findViewById<TextView>(R.id.rowValue).text = name
                 PremiumToast.make(this, "Accent set to $name", Toast.LENGTH_SHORT).show()
                 recreate()
+            }
+        }
+
+        val startTabs = listOf("Home" to 0, "Recent" to 1, "Gallery" to 2, "Storage" to 3, "Menu" to 4)
+        val curStart = getSharedPreferences("telecloud_prefs_v355", MODE_PRIVATE).getInt("default_start_tab", 0)
+        val curStartLabel = startTabs.firstOrNull { it.second == curStart }?.first ?: "Home"
+        row(R.drawable.ic_folder, "Default Start Tab", "Choose which tab opens when launching TeleCloud", value = curStartLabel) { rowView, _ ->
+            val opts = startTabs.map { (lbl, idx) ->
+                PremiumSheet.OptionItem(lbl, "Open $lbl on launch", "🏠", badge = if (idx == curStart) "Active" else null)
+            }
+            PremiumSheet.showOptions(this, "Default Start Tab", "Select launch screen", "🏠", opts) { idx ->
+                val (lbl, tabId) = startTabs[idx]
+                getSharedPreferences("telecloud_prefs_v355", MODE_PRIVATE).edit().putInt("default_start_tab", tabId).apply()
+                rowView.findViewById<TextView>(R.id.rowValue).text = lbl
+                PremiumToast.make(this, "Default start tab: $lbl", Toast.LENGTH_SHORT).show()
             }
         }
 

@@ -23,11 +23,12 @@
         android:paddingStart="4dp"
         android:paddingEnd="4dp">
 
-        <!-- Pure Big Borderless Icon / Thumbnail Slot (Zero grid box or border) -->
+        <!-- Pure Big Borderless Icon / Thumbnail Slot (Dynamically sized for 2 / 3 / 4 columns) -->
         <FrameLayout
-            android:layout_width="76dp"
-            android:layout_height="76dp"
-            android:layout_marginBottom="6dp">
+            android:id="@+id/lfIconSlot"
+            android:layout_width="112dp"
+            android:layout_height="112dp"
+            android:layout_marginBottom="8dp">
 
             <!-- Rounded Media Thumbnail (Photos & Videos) -->
             <com.google.android.material.card.MaterialCardView

@@ -863,6 +863,88 @@
         </FrameLayout>
     </LinearLayout>
 
+    <!-- Persistent Floating Mini Audio Player Bar (v35.3) -->
+    <LinearLayout
+        android:id="@+id/miniAudioBar"
+        android:layout_width="match_parent"
+        android:layout_height="52dp"
+        android:layout_gravity="bottom|center_horizontal"
+        android:layout_marginLeft="16dp"
+        android:layout_marginRight="16dp"
+        android:layout_marginBottom="84dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingLeft="14dp"
+        android:paddingRight="8dp"
+        android:elevation="15dp"
+        android:visibility="gone">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="🎵"
+            android:textSize="18sp"
+            android:layout_marginEnd="10dp" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/miniAudioTitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Now Playing"
+                android:textColor="@color/white"
+                android:textSize="13sp"
+                android:textStyle="bold"
+                android:maxLines="1"
+                android:ellipsize="end" />
+
+            <TextView
+                android:id="@+id/miniAudioSub"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Playing"
+                android:textColor="#94A3B8"
+                android:textSize="10.5sp"
+                android:maxLines="1"
+                android:ellipsize="end" />
+        </LinearLayout>
+
+        <ImageButton
+            android:id="@+id/miniAudioPlayPause"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:src="@drawable/ic_pause"
+            android:tint="@color/primary"
+            android:padding="7dp"
+            android:contentDescription="Play or Pause" />
+
+        <ImageButton
+            android:id="@+id/miniAudioNext"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:src="@drawable/ic_skip_next"
+            android:tint="@color/white"
+            android:padding="7dp"
+            android:contentDescription="Next Track" />
+
+        <ImageButton
+            android:id="@+id/miniAudioClose"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:src="@drawable/ic_close"
+            android:tint="#94A3B8"
+            android:padding="7dp"
+            android:contentDescription="@string/cancel" />
+    </LinearLayout>
+
     <!-- 4-Tab Floating Glass Bottom Navigation Bar (sits below FAB glass scrim when FAB is open) -->
     <LinearLayout
         android:id="@+id/floatingNavBar"

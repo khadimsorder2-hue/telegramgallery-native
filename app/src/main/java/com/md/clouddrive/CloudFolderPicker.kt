@@ -131,6 +131,45 @@ object CloudFolderPicker {
         docRow.setOnClickListener { docSwitch.toggle() }
         root.addView(docRow)
 
+        // Smart Duplicate Upload Guard toggle (ON by default)
+        var skipDuplicates = true
+        val dupRow = LinearLayout(activity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding((14 * dp).toInt(), (10 * dp).toInt(), (14 * dp).toInt(), (10 * dp).toInt())
+            background = GradientDrawable().apply {
+                setColor(tonalBgColor)
+                cornerRadius = 16 * dp
+            }
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = (12 * dp).toInt() }
+        }
+        val dupTextWrap = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        dupTextWrap.addView(TextView(activity).apply {
+            text = "Skip already-uploaded duplicates"
+            setTextColor(primaryTxtColor)
+            textSize = 13f
+            setTypeface(null, Typeface.BOLD)
+        })
+        dupTextWrap.addView(TextView(activity).apply {
+            text = "Prevents duplicate cloud backups automatically"
+            setTextColor(secondaryTxtColor)
+            textSize = 11f
+        })
+        val dupSwitch = Switch(activity).apply {
+            isChecked = true
+            setOnCheckedChangeListener { _, checked -> skipDuplicates = checked }
+        }
+        dupRow.addView(dupTextWrap)
+        dupRow.addView(dupSwitch)
+        dupRow.setOnClickListener { dupSwitch.toggle() }
+        root.addView(dupRow)
+
         // Scrollable Folder List
         val scroll = ScrollView(activity).apply {
             layoutParams = LinearLayout.LayoutParams(
@@ -146,7 +185,24 @@ object CloudFolderPicker {
 
         fun startUploadTo(chatId: Long, folderTitle: String) {
             dialog.dismiss()
+            val toUpload = mutableListOf<File>()
+            var skipped = 0
             for (f in validFiles) {
+                if (skipDuplicates && LocalUploadTracker.statusOf(activity, f) is LocalUploadTracker.Status.Uploaded) {
+                    skipped++
+                } else {
+                    toUpload.add(f)
+                }
+            }
+            if (toUpload.isEmpty()) {
+                PremiumToast.make(
+                    activity,
+                    "All ${validFiles.size} file(s) already backed up — skipped duplicates",
+                    Toast.LENGTH_SHORT
+                ).show()
+                return
+            }
+            for (f in toUpload) {
                 UploadQueue.enqueueLocalFile(
                     ctx = activity,
                     file = f,
@@ -156,10 +212,10 @@ object CloudFolderPicker {
                 )
             }
             UploadQueue.runAll(activity, isSync = false)
-            val msg = if (validFiles.size == 1) {
-                activity.getString(R.string.local_upload_started_one, folderTitle)
-            } else {
-                activity.getString(R.string.local_upload_started_many, validFiles.size, folderTitle)
+            val msg = when {
+                skipped > 0 -> "Uploading ${toUpload.size} new • Skipped $skipped duplicate(s)"
+                toUpload.size == 1 -> activity.getString(R.string.local_upload_started_one, folderTitle)
+                else -> activity.getString(R.string.local_upload_started_many, toUpload.size, folderTitle)
             }
             PremiumToast.make(activity, msg, Toast.LENGTH_SHORT).show()
             onEnqueued?.invoke(folderTitle, chatId)

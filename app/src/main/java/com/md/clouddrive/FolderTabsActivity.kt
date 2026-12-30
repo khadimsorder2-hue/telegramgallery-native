@@ -1673,9 +1673,9 @@ class FolderTabsActivity : AppCompatActivity() {
                                         .filter { it.albumId == item.albumId }
                                         .map { it.messageId }
                                         .toLongArray()
-                                    openViewer(item.messageId, customIds = albumIds, albumScoped = true)
+                                    openViewer(item.messageId, customIds = albumIds, albumScoped = true, sourceView = h.itemView)
                                 }
-                                else -> openViewer(item.messageId)
+                                else -> openViewer(item.messageId, sourceView = h.itemView)
                             }
                         }
                     }
@@ -1699,15 +1699,24 @@ class FolderTabsActivity : AppCompatActivity() {
         }
     }
 
-    private fun openViewer(startMsgId: Long, customIds: LongArray? = null, albumScoped: Boolean = false) {
+    private fun openViewer(
+        startMsgId: Long,
+        customIds: LongArray? = null,
+        albumScoped: Boolean = false,
+        sourceView: View? = null
+    ) {
         val ids = customIds ?: filteredMediaList.map { it.messageId }.toLongArray()
-        startActivity(Intent(this, ViewerActivity::class.java).apply {
+        val intent = Intent(this, ViewerActivity::class.java).apply {
             putExtra("chatId", itemChatByMsgId[startMsgId] ?: chatId)
             putExtra("startId", startMsgId)
             putExtra("ids", ids)
             putExtra("tab", currentTab?.name ?: "")
             putExtra("albumScoped", albumScoped)
-        })
+        }
+        val opts = if (sourceView != null && sourceView.width > 0 && sourceView.height > 0) {
+            android.app.ActivityOptions.makeScaleUpAnimation(sourceView, 0, 0, sourceView.width, sourceView.height).toBundle()
+        } else null
+        startActivity(intent, opts)
     }
 
     private fun updateSelectionUi() {

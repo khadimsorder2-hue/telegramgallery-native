@@ -130,7 +130,8 @@
             android:name=".LocalMediaViewerActivity"
             android:exported="true"
             android:label="TeleCloud Viewer"
-            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
+            android:screenOrientation="sensor"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
             android:theme="@style/Theme.TeleCloud.Black">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
@@ -293,6 +294,61 @@
             android:exported="false"
             android:label="Batch Photo Optimizer"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden" />
+
+        <activity
+            android:name=".AppManagerActivity"
+            android:exported="false"
+            android:label="Installed Apps" />
+
+        <activity
+            android:name=".CloudNotesActivity"
+            android:exported="false"
+            android:label="Cloud Notes"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".ScreenshotManagerActivity"
+            android:exported="false"
+            android:label="Screenshots Organizer" />
+
+        <activity
+            android:name=".PlacesGalleryActivity"
+            android:exported="false"
+            android:label="Places &amp; Photo Map" />
+
+        <activity
+            android:name=".MemoriesActivity"
+            android:exported="false"
+            android:label="On This Day"
+            android:theme="@style/Theme.TeleCloud.Black" />
+
+        <activity
+            android:name=".SavedLinksActivity"
+            android:exported="false"
+            android:label="Saved Links" />
+
+        <activity
+            android:name=".StreamUrlPlayerActivity"
+            android:exported="true"
+            android:label="TeleCloud Stream Player"
+            android:screenOrientation="sensor"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
+            android:theme="@style/Theme.TeleCloud.Black">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="http" />
+                <data android:scheme="https" />
+                <data android:mimeType="video/*" />
+            </intent-filter>
+        </activity>
+
+        <activity
+            android:name=".UnifiedSearchActivity"
+            android:exported="false"
+            android:label="Unified Search"
+            android:windowSoftInputMode="adjustResize" />
 
         <receiver
             android:name=".TeleCloudWidgetProvider"

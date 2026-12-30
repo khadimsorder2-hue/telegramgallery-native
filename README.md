@@ -1,6 +1,27 @@
-# TeleCloud (Native) — v35.1
+# TeleCloud (Native) — v35.5
 
 100% native Android — Telegram TDLib only, no WebView. Your Telegram account becomes a personal cloud drive.
+
+## What's new in v35.5
+
+### Discover & organize
+- Unified Search — one search across cloud, local and metadata
+- Tag Manager — tag files, filter by tags
+- Dynamic Album Manager — build/rename/reorder albums on the fly
+- Memories + Photo Places — time & location based resurfacing
+
+### More power tools
+- Cloud Notes — notes synced through Telegram Cloud
+- Saved Links — collect & revisit links
+- App Manager — inspect installed apps
+- Screenshot Manager — dedicated screenshots hub
+- Checksum Helper — MD5/SHA verification of files
+- Stream URL Player — play direct URLs natively
+- Offline Pin Manager — pin files for offline access
+
+### Player & UI
+- Mini audio bar with queue controls across the app
+- Wi-Fi Share, Local Files and Viewer polish
 
 ## What's new in v35.1
 

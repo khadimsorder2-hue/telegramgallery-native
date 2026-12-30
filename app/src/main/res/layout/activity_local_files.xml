@@ -223,6 +223,25 @@
             android:orientation="horizontal" />
     </HorizontalScrollView>
 
+    <!-- Multi-Tab Quick Folder Strip (v35.3 Solid Explorer style) -->
+    <HorizontalScrollView
+        android:id="@+id/lfQuickTabsScroll"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:scrollbars="none"
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp"
+        android:paddingTop="2dp"
+        android:paddingBottom="4dp"
+        android:clipToPadding="false">
+
+        <LinearLayout
+            android:id="@+id/lfQuickTabsRow"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal" />
+    </HorizontalScrollView>
+
     <!-- Breadcrumb Bar (Visible in Folder Browse Mode) -->
     <LinearLayout
         android:id="@+id/lfBreadcrumbBar"
@@ -460,9 +479,23 @@
             android:gravity="center"
             android:paddingStart="10dp"
             android:paddingEnd="10dp"
-            android:layout_marginEnd="6dp"
+            android:layout_marginEnd="5dp"
             android:background="@drawable/bg_pill_button_tonal"
             android:text="@string/select_all"
+            android:textColor="@color/white"
+            android:textSize="11.5sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/lfInvertSelectBtn"
+            android:layout_width="wrap_content"
+            android:layout_height="32dp"
+            android:gravity="center"
+            android:paddingStart="9dp"
+            android:paddingEnd="9dp"
+            android:layout_marginEnd="6dp"
+            android:background="@drawable/bg_pill_button_tonal"
+            android:text="Invert"
             android:textColor="@color/white"
             android:textSize="11.5sp"
             android:textStyle="bold" />
