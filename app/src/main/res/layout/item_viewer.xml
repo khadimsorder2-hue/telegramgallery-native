@@ -266,17 +266,6 @@
                     android:textStyle="bold"
                     android:textColor="#DDFFFFFF" />
 
-                <ImageButton
-                    android:id="@+id/btnQuickRotate"
-                    android:layout_width="36dp"
-                    android:layout_height="36dp"
-                    android:layout_marginStart="8dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:padding="7dp"
-                    android:src="@drawable/ic_rotate_right"
-                    android:tint="@color/white"
-                    android:contentDescription="@string/rotate_photo" />
-
                 <TextView
                     android:id="@+id/btnPlayerOptions"
                     android:layout_width="36dp"

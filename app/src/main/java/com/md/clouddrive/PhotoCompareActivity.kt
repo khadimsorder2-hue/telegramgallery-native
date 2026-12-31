@@ -35,7 +35,7 @@ class PhotoCompareActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         SecurityHelper.applyScreenSecurity(this)
         setContentView(R.layout.activity_photo_compare)
-        window.statusBarColor = Color.parseColor("#05080F")
+        ThemeHelper.applySystemBars(this)
         window.navigationBarColor = Color.parseColor("#05080F")
 
         chatA = intent.getLongExtra("chatA", 0L)

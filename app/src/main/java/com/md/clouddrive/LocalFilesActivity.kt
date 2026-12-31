@@ -125,8 +125,7 @@ class LocalFilesActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         SecurityHelper.applyScreenSecurity(this)
         setContentView(R.layout.activity_local_files)
-        window.statusBarColor = Color.parseColor("#0B111A")
-        window.navigationBarColor = Color.parseColor("#0B111A")
+        ThemeHelper.applySystemBars(this)
 
         titleView = findViewById(R.id.lfTitle)
         subtitleView = findViewById(R.id.lfSubtitle)

@@ -40,8 +40,7 @@ class LocalTextEditorActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         SecurityHelper.applyScreenSecurity(this)
         setContentView(R.layout.activity_local_text_editor)
-        window.statusBarColor = Color.parseColor("#070B12")
-        window.navigationBarColor = Color.parseColor("#070B12")
+        ThemeHelper.applySystemBars(this)
 
         val path = intent.getStringExtra(X_PATH) ?: ""
         val f = File(path)
@@ -59,6 +58,29 @@ class LocalTextEditorActivity : AppCompatActivity() {
 
         findViewById<ImageButton>(R.id.teBackBtn).setOnClickListener { finish() }
         findViewById<TextView>(R.id.teSaveBtn).setOnClickListener { saveFile() }
+
+        // Text tools live in the top ⋮ options menu (font size), matching the
+        // universal file viewer
+        val zoomPrefs = getSharedPreferences("viewer_ui", MODE_PRIVATE)
+        editor.textSize = 13.5f * zoomPrefs.getInt("editor_zoom", 100) / 100
+        findViewById<ImageButton>(R.id.teOptionsBtn).setOnClickListener { anchor ->
+            fun zoom(step: Int) {
+                val z = (zoomPrefs.getInt("editor_zoom", 100) + step).coerceIn(70, 200)
+                zoomPrefs.edit().putInt("editor_zoom", z).apply()
+                editor.textSize = 13.5f * z / 100
+            }
+            val menu = android.widget.PopupMenu(this, anchor as View)
+            menu.menu.add(0, 1, 0, "A+  •  " + getString(R.string.text_larger))
+            menu.menu.add(0, 2, 1, "A−  •  " + getString(R.string.text_smaller))
+            menu.setOnMenuItemClickListener { mi ->
+                when (mi.itemId) {
+                    1 -> zoom(10)
+                    2 -> zoom(-10)
+                }
+                true
+            }
+            menu.show()
+        }
 
         val refreshUploadIcon = {
             val uploaded = LocalUploadTracker.isUploaded(this, f)

@@ -1621,7 +1621,10 @@ class ViewerActivity : AppCompatActivity() {
         activeAudioHolder = audioHolder
 
         if (videoHolder != null) {
-            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR
+            // Orientation is dictated by the video's own aspect ratio (locked):
+            // portrait stays portrait, wide videos flip to landscape. No free sensor
+            // rotation and no manual rotate — see onVideoSizeChanged.
+            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
             videoHolder.playerView.player = player
             applyOrientationResizeMode(videoHolder.playerView)
         }
@@ -1652,6 +1655,11 @@ class ViewerActivity : AppCompatActivity() {
         player.addListener(object : Player.Listener {
             override fun onVideoSizeChanged(videoSize: androidx.media3.common.VideoSize) {
                 if (videoSize.width > 0 && videoSize.height > 0) {
+                    // Lock to the video's own ratio: wide video -> landscape,
+                    // tall/square video -> portrait. Fixed orientation, sensor ignored.
+                    requestedOrientation = if (videoSize.width > videoSize.height)
+                        ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+                    else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
                     applyOrientationResizeMode(videoHolder?.playerView)
                 }
             }
@@ -1860,7 +1868,6 @@ class ViewerActivity : AppCompatActivity() {
             val doubleTapRight: View = v.findViewById(R.id.doubleTapRight)
             val doubleTapRightText: TextView = v.findViewById(R.id.doubleTapRightText)
             val streamModeBadge: TextView = v.findViewById(R.id.streamModeBadge)
-            val btnQuickRotate: ImageButton = v.findViewById(R.id.btnQuickRotate)
             val btnPlayerOptions: View = v.findViewById(R.id.btnPlayerOptions)
             val brightnessBarBox: View = v.findViewById(R.id.brightnessBarBox)
             val brightnessProgress: ProgressBar = v.findViewById(R.id.brightnessProgress)
@@ -2018,12 +2025,6 @@ class ViewerActivity : AppCompatActivity() {
                 val max = p.duration.takeIf { it > 0L } ?: Long.MAX_VALUE
                 p.seekTo((p.currentPosition + 10_000L).coerceAtMost(max))
                 showHud("10s »")
-                setChromeVisible(true)
-            }
-            holder.btnQuickRotate.setOnClickListener {
-                val isLand = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-                requestedOrientation = if (isLand) ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-                else ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
                 setChromeVisible(true)
             }
             holder.btnPlayerOptions.setOnClickListener {
@@ -2316,11 +2317,6 @@ class ViewerActivity : AppCompatActivity() {
             addTile("📺", "PiP", "Float Window") {
                 enterPipIfSupported()
             }
-        }
-        addTile("🔄", "Rotate", "Portrait/Land") {
-            val isLand = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-            requestedOrientation = if (isLand) ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-            else ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         }
         addTile("🔒", "Lock", "Touch Lock") {
             isLocked = true

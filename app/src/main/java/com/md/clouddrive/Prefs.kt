@@ -173,8 +173,23 @@ object Prefs {
         val pinned: Boolean = false
     )
 
+    /**
+     * Cloud folders are stored per Telegram account: the account that created /
+     * imported a folder is the only one that sees it after account switching.
+     * Slot 0 keeps the legacy key, later slots get suffixed keys.
+     */
+    private fun foldersKey(ctx: Context): String {
+        val slot = activeAccountSlot(ctx)
+        return if (slot > 0) "${K_FOLDERS}_slot$slot" else K_FOLDERS
+    }
+
+    private fun syncKey(ctx: Context): String {
+        val slot = activeAccountSlot(ctx)
+        return if (slot > 0) "${K_SYNC_FOLDERS}_slot$slot" else K_SYNC_FOLDERS
+    }
+
     fun folders(ctx: Context): MutableList<CloudFolder> {
-        val arr = sp(ctx).getString(K_FOLDERS, null) ?: return mutableListOf()
+        val arr = sp(ctx).getString(foldersKey(ctx), null) ?: return mutableListOf()
         return try {
             val a = JSONArray(arr)
             MutableList(a.length()) { i ->
@@ -203,7 +218,7 @@ object Prefs {
             o.put("pinned", f.pinned)
             a.put(o)
         }
-        sp(ctx).edit().putString(K_FOLDERS, a.toString()).apply()
+        sp(ctx).edit().putString(foldersKey(ctx), a.toString()).apply()
     }
 
     fun toggleFolderPin(ctx: Context, chatId: Long): Boolean {
@@ -314,7 +329,7 @@ object Prefs {
     )
 
     fun syncFolders(ctx: Context): MutableList<SyncFolder> {
-        val arr = sp(ctx).getString(K_SYNC_FOLDERS, null) ?: return mutableListOf()
+        val arr = sp(ctx).getString(syncKey(ctx), null) ?: return mutableListOf()
         return try {
             val a = JSONArray(arr)
             MutableList(a.length()) { i ->
@@ -339,7 +354,7 @@ object Prefs {
             o.put("uploadExisting", f.uploadExisting)
             a.put(o)
         }
-        sp(ctx).edit().putString(K_SYNC_FOLDERS, a.toString()).apply()
+        sp(ctx).edit().putString(syncKey(ctx), a.toString()).apply()
     }
 
     // ---- v8.0 Playback Resume (Continue Watching) ----

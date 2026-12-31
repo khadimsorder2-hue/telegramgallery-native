@@ -1,6 +1,26 @@
-# TeleCloud (Native) — v35.5
+# TeleCloud (Native) — v35.6
 
 100% native Android — Telegram TDLib only, no WebView. Your Telegram account becomes a personal cloud drive.
+
+## What's new in v35.6
+
+### Video playback
+- Orientation now follows the video's own aspect ratio: wide videos play in
+  landscape, tall ones in portrait — locked. No free sensor rotation, no
+  manual rotate button
+
+### Gallery (Telegram-style)
+- Same-date uploads group under one date header in every sort order —
+  toggle it in Settings › Gallery › "Show dates"
+
+### Accounts
+- Cloud folders & auto-sync folders are now per-account: after switching
+  accounts you only see the folders that account created or imported
+
+### Viewers
+- A+/A− text size and Find moved from the bottom bar into a top ⋮ options
+  menu (universal viewer + text editor)
+- Every viewer now follows the same theme as Home (light / dark / AMOLED)
 
 ## What's new in v35.5
 

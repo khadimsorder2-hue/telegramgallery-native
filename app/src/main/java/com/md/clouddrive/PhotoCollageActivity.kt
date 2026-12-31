@@ -45,8 +45,7 @@ class PhotoCollageActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         SecurityHelper.applyScreenSecurity(this)
         setContentView(R.layout.activity_photo_collage)
-        window.statusBarColor = Color.parseColor("#070B12")
-        window.navigationBarColor = Color.parseColor("#070B12")
+        ThemeHelper.applySystemBars(this)
 
         chatId = intent.getLongExtra("chatId", 0L)
         msgIds = intent.getLongArrayExtra("msgIds") ?: longArrayOf()

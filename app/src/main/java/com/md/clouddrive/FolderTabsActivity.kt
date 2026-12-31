@@ -878,20 +878,23 @@ class FolderTabsActivity : AppCompatActivity() {
         val displayList = collapseAlbums(list)
 
         displayRows.clear()
-        val groupByDate = Prefs.showDates(this) && (sortMode == 0 || sortMode == 1)
+        // Telegram-style gallery: same-day uploads sit together under one date
+        // header, in any sort order (headers appear where the day changes, so the
+        // active sort is never re-ordered). Toggle lives in Settings > Gallery
+        // ("Show dates").
+        val groupByDate = Prefs.showDates(this)
         if (groupByDate && displayList.isNotEmpty()) {
-            val grouped = LinkedHashMap<String, MutableList<Media.Item>>()
+            var lastKey: String? = null
             for (it in displayList) {
-                grouped.getOrPut(it.dayKey()) { mutableListOf() }.add(it)
-            }
-            for ((dayKey, dayItems) in grouped) {
-                // Header count = real items that day (including hidden album members)
-                val realCount = list.count { it.dayKey() == dayKey }
-                val label = Media.formatDateHeader(this, dayItems.first().date)
-                displayRows.add(GalleryRow.DateHeader(label, dayKey, realCount))
-                for (it in dayItems) {
-                    appendDisplayItem(it)
+                val dayKey = it.dayKey()
+                if (dayKey != lastKey) {
+                    lastKey = dayKey
+                    // Header count = real items that day (including hidden album members)
+                    val realCount = list.count { m -> m.dayKey() == dayKey }
+                    val label = Media.formatDateHeader(this, it.date)
+                    displayRows.add(GalleryRow.DateHeader(label, dayKey, realCount))
                 }
+                appendDisplayItem(it)
             }
         } else {
             for (it in displayList) {

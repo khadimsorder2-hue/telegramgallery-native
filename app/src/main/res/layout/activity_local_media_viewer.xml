@@ -3,7 +3,7 @@
     android:id="@+id/lmvRoot"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#000000">
+    android:background="@color/app_bg">
 
     <!-- Swipeable Media Pager -->
     <androidx.viewpager2.widget.ViewPager2

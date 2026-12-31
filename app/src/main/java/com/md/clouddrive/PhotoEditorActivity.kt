@@ -53,7 +53,7 @@ class PhotoEditorActivity : AppCompatActivity() {
         SecurityHelper.applyScreenSecurity(this)
         setContentView(R.layout.activity_photo_editor)
         window.decorView.post { UiPolish.polishTree(window.decorView) }
-        window.statusBarColor = Color.parseColor("#0E1723")
+        ThemeHelper.applySystemBars(this)
         window.navigationBarColor = Color.parseColor("#080E16")
 
         val path = intent.getStringExtra(X_PATH) ?: ""

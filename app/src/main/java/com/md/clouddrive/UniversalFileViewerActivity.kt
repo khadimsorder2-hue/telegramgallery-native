@@ -131,8 +131,7 @@ class UniversalFileViewerActivity : AppCompatActivity() {
         }
         ViewCompat.requestApplyInsets(contentRoot)
         window.decorView.post { UiPolish.polishTree(window.decorView) }
-        window.statusBarColor = Color.parseColor("#0E1723")
-        window.navigationBarColor = Color.parseColor("#080E16")
+        ThemeHelper.applySystemBars(this)
 
         filePath = intent.getStringExtra(X_PATH) ?: ""
         fileName = intent.getStringExtra(X_NAME) ?: File(filePath).name
@@ -146,7 +145,9 @@ class UniversalFileViewerActivity : AppCompatActivity() {
         subtitleView = findViewById(R.id.uvSubtitle)
         actionBtn = findViewById(R.id.uvActionBtn)
 
-        webView.setBackgroundColor(Color.parseColor("#0E1621"))
+        webView.setBackgroundColor(
+            if (ThemeHelper.isLight(this)) ThemeHelper.BG_LIGHT else 0xFF0B111A.toInt()
+        )
         webView.settings.apply {
             javaScriptEnabled = false
             allowFileAccess = false
@@ -289,14 +290,14 @@ class UniversalFileViewerActivity : AppCompatActivity() {
     }
 
     private var textZoom = 100
+    private var toolsCanFind = false
+    private var findQueryActive = false
 
     private fun showTools(canFind: Boolean) {
         val prefs = getSharedPreferences("viewer_ui", MODE_PRIVATE)
         textZoom = prefs.getInt("zoom", 100)
-        val find = findViewById<View>(R.id.uvFind)
-        val next = findViewById<View>(R.id.uvFindNext)
-        find.visibility = if (canFind) View.VISIBLE else View.GONE
-        next.visibility = View.GONE
+        toolsCanFind = canFind
+        findQueryActive = false
         fun zoom(step: Int) {
             textZoom = (textZoom + step).coerceIn(70, 200)
             webView.settings.textZoom = textZoom
@@ -304,16 +305,35 @@ class UniversalFileViewerActivity : AppCompatActivity() {
             prefs.edit().putInt("zoom", textZoom).apply()
         }
         zoom(0)
-        findViewById<View>(R.id.uvSmaller).setOnClickListener { zoom(-10) }
-        findViewById<View>(R.id.uvLarger).setOnClickListener { zoom(10) }
-        find.setOnClickListener {
-            PremiumSheet.showInput(this, "Find in file", fileName, "Search text", "", "Find") { q ->
-                webView.findAllAsync(q)
-                next.visibility = if (q.isEmpty()) View.GONE else View.VISIBLE
+        // Text tools moved up into the top-bar ⋮ options menu (bottom bar removed)
+        val opts = findViewById<View>(R.id.uvOptionsBtn)
+        opts.visibility = View.VISIBLE
+        opts.setOnClickListener { anchor -> showTextOptionsMenu(anchor as View, ::zoom) }
+    }
+
+    private fun showTextOptionsMenu(anchor: View, zoom: (Int) -> Unit) {
+        val menu = android.widget.PopupMenu(this, anchor)
+        val larger = menu.menu.add(0, 1, 0, getString(R.string.text_larger))
+        larger.setTitle("A+  •  " + getString(R.string.text_larger))
+        val smaller = menu.menu.add(0, 2, 1, getString(R.string.text_smaller))
+        smaller.setTitle("A−  •  " + getString(R.string.text_smaller))
+        if (toolsCanFind) menu.menu.add(0, 3, 2, getString(R.string.find_in_file))
+        if (toolsCanFind && findQueryActive) menu.menu.add(0, 4, 3, getString(R.string.next_match))
+        menu.setOnMenuItemClickListener { mi ->
+            when (mi.itemId) {
+                1 -> zoom(10)
+                2 -> zoom(-10)
+                3 -> {
+                    PremiumSheet.showInput(this, "Find in file", fileName, "Search text", "", "Find") { q ->
+                        webView.findAllAsync(q)
+                        findQueryActive = q.isNotEmpty()
+                    }
+                }
+                4 -> webView.findNext(true)
             }
+            true
         }
-        next.setOnClickListener { webView.findNext(true) }
-        findViewById<View>(R.id.uvTools).visibility = View.VISIBLE
+        menu.show()
     }
 
     private fun renderHtml(html: String) {

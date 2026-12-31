@@ -38,14 +38,11 @@ object ThemeHelper {
 
     private val ATTACH_HOOK_TAG = "tc_light_rv_hook".hashCode()
 
+    // Only brand/scan screens stay dark; every viewer now follows the same
+    // theme (light / dark / AMOLED) as Home for a consistent look.
     private val ALWAYS_DARK_ACTIVITIES = setOf(
-        "ViewerActivity",
-        "LocalMediaViewerActivity",
-        "PhotoCompareActivity",
         "SplashActivity",
-        "DocScannerActivity",
-        "VideoTrimmerActivity",
-        "PhotoEditorActivity"
+        "DocScannerActivity"
     )
 
     private val DARK_BG_COLORS = setOf(

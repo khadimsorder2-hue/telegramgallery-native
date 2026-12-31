@@ -72,6 +72,18 @@
             android:stateListAnimator="@null" />
 
         <ImageButton
+            android:id="@+id/uvOptionsBtn"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:layout_marginStart="2dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:src="@drawable/ic_more_vert"
+            android:tint="@color/text_primary_dark"
+            android:padding="9dp"
+            android:visibility="gone"
+            android:contentDescription="@string/options" />
+
+        <ImageButton
             android:id="@+id/uvUploadBtn"
             android:layout_width="40dp"
             android:layout_height="40dp"
@@ -129,7 +141,7 @@
                 android:id="@+id/uvTextView"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:textColor="#E8EEF5"
+                android:textColor="?android:attr/textColorPrimary"
                 android:textSize="14.5sp"
                 android:lineSpacingExtra="5dp"
                 android:textIsSelectable="true" />
@@ -145,58 +157,6 @@
             android:overScrollMode="never" />
     </FrameLayout>
 
-    <LinearLayout
-        android:id="@+id/uvTools"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:background="#14202E"
-        android:visibility="gone">
-        <TextView
-            android:id="@+id/uvSmaller"
-            android:layout_width="0dp"
-            android:layout_height="48dp"
-            android:layout_weight="1"
-            android:gravity="center"
-            android:text="A−"
-            android:textColor="#E8EEF5"
-            android:textSize="14sp"
-            android:contentDescription="Smaller text"
-            android:background="?attr/selectableItemBackground" />
-        <TextView
-            android:id="@+id/uvLarger"
-            android:layout_width="0dp"
-            android:layout_height="48dp"
-            android:layout_weight="1"
-            android:gravity="center"
-            android:text="A+"
-            android:textColor="#E8EEF5"
-            android:textSize="14sp"
-            android:contentDescription="Larger text"
-            android:background="?attr/selectableItemBackground" />
-        <TextView
-            android:id="@+id/uvFind"
-            android:layout_width="0dp"
-            android:layout_height="48dp"
-            android:layout_weight="1"
-            android:gravity="center"
-            android:text="Find"
-            android:textColor="#E8EEF5"
-            android:textSize="14sp"
-            android:contentDescription="Find in file"
-            android:background="?attr/selectableItemBackground" />
-        <TextView
-            android:id="@+id/uvFindNext"
-            android:layout_width="0dp"
-            android:layout_height="48dp"
-            android:layout_weight="1"
-            android:gravity="center"
-            android:text="Next match"
-            android:textColor="#E8EEF5"
-            android:textSize="14sp"
-            android:contentDescription="Next match"
-            android:background="?attr/selectableItemBackground" />
-    </LinearLayout>
 
     <include layout="@layout/layout_live_upload_bar" />
 </LinearLayout>

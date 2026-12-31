@@ -108,8 +108,7 @@ class PdfViewerActivity : AppCompatActivity() {
         }
         ViewCompat.requestApplyInsets(contentRoot)
         window.decorView.post { UiPolish.polishTree(window.decorView) }
-        window.statusBarColor = Color.parseColor("#080E16")
-        window.navigationBarColor = Color.parseColor("#080E16")
+        ThemeHelper.applySystemBars(this)
 
         pdfPath = intent.getStringExtra("path") ?: ""
         pdfName = intent.getStringExtra("name") ?: File(pdfPath).name

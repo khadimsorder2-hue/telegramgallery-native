@@ -73,7 +73,7 @@
             android:screenOrientation="sensor"
             android:supportsPictureInPicture="true"
             android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|keyboardHidden"
-            android:theme="@style/Theme.TeleCloud.Black" />
+            android:theme="@style/Theme.TeleCloud" />
 
         <activity
             android:name=".ZipViewerActivity"
@@ -99,7 +99,7 @@
             android:name=".PhotoCompareActivity"
             android:exported="false"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
-            android:theme="@style/Theme.TeleCloud.Black" />
+            android:theme="@style/Theme.TeleCloud" />
 
         <activity
             android:name=".PhotoEditorActivity"
@@ -132,7 +132,7 @@
             android:label="TeleCloud Viewer"
             android:screenOrientation="sensor"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
-            android:theme="@style/Theme.TeleCloud.Black">
+            android:theme="@style/Theme.TeleCloud">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -320,7 +320,7 @@
             android:name=".MemoriesActivity"
             android:exported="false"
             android:label="On This Day"
-            android:theme="@style/Theme.TeleCloud.Black" />
+            android:theme="@style/Theme.TeleCloud" />
 
         <activity
             android:name=".SavedLinksActivity"
@@ -333,7 +333,7 @@
             android:label="TeleCloud Stream Player"
             android:screenOrientation="sensor"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
-            android:theme="@style/Theme.TeleCloud.Black">
+            android:theme="@style/Theme.TeleCloud">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />

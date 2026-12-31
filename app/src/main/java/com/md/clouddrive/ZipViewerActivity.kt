@@ -105,8 +105,7 @@ class ZipViewerActivity : AppCompatActivity() {
         }
         ViewCompat.requestApplyInsets(contentRoot)
         window.decorView.post { UiPolish.polishTree(window.decorView) }
-        window.statusBarColor = Color.parseColor("#080E16")
-        window.navigationBarColor = Color.parseColor("#080E16")
+        ThemeHelper.applySystemBars(this)
 
         zipPath = intent.getStringExtra("path") ?: ""
         zipDisplayName = intent.getStringExtra("name") ?: File(zipPath).name

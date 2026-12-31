@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">TeleCloud</string>
+    <string name="options">Options</string>
+    <string name="text_larger">Larger text</string>
+    <string name="text_smaller">Smaller text</string>
+    <string name="find_in_file">Find in file</string>
+    <string name="next_match">Next match</string>
 
     <!-- Login -->
     <string name="login_subtitle">Unlimited private cloud storage\npowered by your Telegram account</string>
