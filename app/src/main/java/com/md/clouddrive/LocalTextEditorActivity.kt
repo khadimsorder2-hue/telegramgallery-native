@@ -69,7 +69,7 @@ class LocalTextEditorActivity : AppCompatActivity() {
                 zoomPrefs.edit().putInt("editor_zoom", z).apply()
                 editor.textSize = 13.5f * z / 100
             }
-            val menu = android.widget.PopupMenu(this, anchor as View)
+            val menu = android.widget.PopupMenu(this, anchor)
             menu.menu.add(0, 1, 0, "A+  •  " + getString(R.string.text_larger))
             menu.menu.add(0, 2, 1, "A−  •  " + getString(R.string.text_smaller))
             menu.setOnMenuItemClickListener { mi ->
