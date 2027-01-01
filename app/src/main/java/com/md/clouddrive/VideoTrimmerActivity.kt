@@ -59,7 +59,6 @@ class VideoTrimmerActivity : AppCompatActivity() {
         setContentView(R.layout.activity_video_trimmer)
         window.decorView.post { UiPolish.polishTree(window.decorView) }
         ThemeHelper.applySystemBars(this)
-        window.navigationBarColor = Color.parseColor("#080E16")
 
         filePath = intent.getStringExtra(X_PATH) ?: ""
         fileName = intent.getStringExtra(X_NAME) ?: "video.mp4"

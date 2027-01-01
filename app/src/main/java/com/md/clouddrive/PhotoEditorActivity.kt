@@ -54,7 +54,6 @@ class PhotoEditorActivity : AppCompatActivity() {
         setContentView(R.layout.activity_photo_editor)
         window.decorView.post { UiPolish.polishTree(window.decorView) }
         ThemeHelper.applySystemBars(this)
-        window.navigationBarColor = Color.parseColor("#080E16")
 
         val path = intent.getStringExtra(X_PATH) ?: ""
         fileName = intent.getStringExtra(X_NAME) ?: "photo.jpg"

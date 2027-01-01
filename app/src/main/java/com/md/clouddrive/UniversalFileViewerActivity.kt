@@ -233,6 +233,13 @@ class UniversalFileViewerActivity : AppCompatActivity() {
                         }
                         renderRawWeb(raw, ext == "svg")
                     }
+                    ext == "apks" || ext == "xapk" || ext == "apkm" -> {
+                        runOnUiThread {
+                            if (!isFinishing && !isDestroyed) {
+                                SplitApkInstaller.showInstallSheet(this, file) { finish() }
+                            }
+                        }
+                    }
                     ext == "apk" -> renderHtml(inspectApkToHtml(file))
                     isTarGz || ext in ARCHIVE_EXTS -> openArchive(file, ext, isTarGz)
                     ext in CODE_EXTS -> {
@@ -290,6 +297,7 @@ class UniversalFileViewerActivity : AppCompatActivity() {
     }
 
     private var textZoom = 100
+
     private var toolsCanFind = false
     private var findQueryActive = false
 
@@ -308,15 +316,13 @@ class UniversalFileViewerActivity : AppCompatActivity() {
         // Text tools moved up into the top-bar ⋮ options menu (bottom bar removed)
         val opts = findViewById<View>(R.id.uvOptionsBtn)
         opts.visibility = View.VISIBLE
-        opts.setOnClickListener { anchor -> showTextOptionsMenu(anchor as View, ::zoom) }
+        opts.setOnClickListener { anchor -> showTextOptionsMenu(anchor, ::zoom) }
     }
 
     private fun showTextOptionsMenu(anchor: View, zoom: (Int) -> Unit) {
         val menu = android.widget.PopupMenu(this, anchor)
-        val larger = menu.menu.add(0, 1, 0, getString(R.string.text_larger))
-        larger.setTitle("A+  •  " + getString(R.string.text_larger))
-        val smaller = menu.menu.add(0, 2, 1, getString(R.string.text_smaller))
-        smaller.setTitle("A−  •  " + getString(R.string.text_smaller))
+        menu.menu.add(0, 1, 0, "A+  •  " + getString(R.string.text_larger))
+        menu.menu.add(0, 2, 1, "A−  •  " + getString(R.string.text_smaller))
         if (toolsCanFind) menu.menu.add(0, 3, 2, getString(R.string.find_in_file))
         if (toolsCanFind && findQueryActive) menu.menu.add(0, 4, 3, getString(R.string.next_match))
         menu.setOnMenuItemClickListener { mi ->

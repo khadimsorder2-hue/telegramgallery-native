@@ -57,6 +57,8 @@ class WifiShareActivity : AppCompatActivity() {
     private lateinit var receivePanel: View
     private lateinit var qrPanel: View
 
+    private lateinit var radarTitleTv: TextView
+    private lateinit var peersContainer: android.widget.LinearLayout
     private lateinit var sharedCountTv: TextView
     private lateinit var clearSendBtn: TextView
     private lateinit var sendRecycler: RecyclerView
@@ -136,7 +138,50 @@ class WifiShareActivity : AppCompatActivity() {
         receivePanel = findViewById(R.id.wsReceivePanel)
         qrPanel = findViewById(R.id.wsQrPanel)
 
+        radarTitleTv = findViewById(R.id.wsRadarTitle)
+        peersContainer = findViewById(R.id.wsPeersContainer)
         sharedCountTv = findViewById(R.id.wsSharedCount)
+        findViewById<View>(R.id.wsManualSendBtn)?.setOnClickListener { promptManualPeerSend() }
+        findViewById<View>(R.id.wsScanLanBtn)?.setOnClickListener {
+            PremiumToast.make(this, "Scanning local Wi-Fi network…", Toast.LENGTH_SHORT).show()
+            LocalSendDiscovery.scanSubnetHttp { found ->
+                runOnUiThread {
+                    if (!isFinishing && !isDestroyed) {
+                        renderPeers(LocalSendDiscovery.currentPeers())
+                        PremiumToast.make(this, if (found > 0) "Found $found device(s)!" else "Scan finished", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+        }
+        val quickSaveBtn = findViewById<TextView>(R.id.wsQuickSaveBtn)
+        fun updateQuickSaveUi() {
+            quickSaveBtn?.text = if (WifiShareServer.quickSaveEnabled) "⚡ Quick Save: ON" else "🛡️ Ask Before Save"
+        }
+        updateQuickSaveUi()
+        quickSaveBtn?.setOnClickListener {
+            WifiShareServer.quickSaveEnabled = !WifiShareServer.quickSaveEnabled
+            updateQuickSaveUi()
+        }
+        findViewById<View>(R.id.wsPullSenderBtn)?.setOnClickListener { promptPullFromSender() }
+        WifiShareServer.onIncomingOffer = { sender, fileName, count, sz, decide ->
+            runOnUiThread {
+                if (isFinishing || isDestroyed) {
+                    decide(false)
+                } else {
+                    val decided = java.util.concurrent.atomic.AtomicBoolean(false)
+                    fun reply(ok: Boolean) {
+                        if (decided.compareAndSet(false, true)) decide(ok)
+                    }
+                    androidx.appcompat.app.AlertDialog.Builder(this)
+                        .setTitle("📥 Incoming from $sender")
+                        .setMessage("Receive $count file(s): $fileName (${Media.formatBytes(sz)})?")
+                        .setPositiveButton("Accept") { _, _ -> reply(true) }
+                        .setNegativeButton("Decline") { _, _ -> reply(false) }
+                        .setOnCancelListener { reply(false) }
+                        .show()
+                }
+            }
+        }
         clearSendBtn = findViewById(R.id.wsClearSendBtn)
         sendRecycler = findViewById(R.id.wsSendRecycler)
         sendEmpty = findViewById(R.id.wsSendEmpty)
@@ -298,6 +343,14 @@ class WifiShareActivity : AppCompatActivity() {
             WifiShareServer.start(LocalFileScanner.primaryRoot())
         }
 
+        LocalSendDiscovery.onPeersUpdated = { list ->
+            runOnUiThread {
+                if (!isFinishing && !isDestroyed) renderPeers(list)
+            }
+        }
+        LocalSendDiscovery.start(applicationContext)
+        renderPeers(LocalSendDiscovery.currentPeers())
+
         renderTabs()
         refreshSendList()
         refreshReceivedList()
@@ -310,14 +363,149 @@ class WifiShareActivity : AppCompatActivity() {
         if (!WifiShareServer.isRunning() && WifiShareServer.hasLanConnection()) {
             WifiShareServer.start(LocalFileScanner.primaryRoot())
         }
+        LocalSendDiscovery.start(applicationContext)
         renderState()
+        refreshSendList()
         refreshReceivedList()
     }
 
     override fun onDestroy() {
         super.onDestroy()
+        LocalSendDiscovery.onPeersUpdated = null
+        WifiShareServer.onIncomingOffer = null
+        LocalSendDiscovery.stop()
         WifiShareServer.onRequestServed = null
         WifiShareServer.onTransferUpdate = null
+    }
+
+    private fun renderPeers(peers: List<LocalSendDiscovery.Peer>) {
+        val dp = resources.displayMetrics.density
+        peersContainer.removeAllViews()
+        if (peers.isEmpty()) {
+            radarTitleTv.text = "📡 Nearby Devices (Open Wi-Fi Share on other phone)"
+            peersContainer.addView(TextView(this).apply {
+                text = "Searching Wi-Fi / Hotspot… or tap ➕ Send to IP to paste link"
+                setTextColor(Color.parseColor("#94A3B8"))
+                textSize = 11.5f
+            })
+            return
+        }
+        radarTitleTv.text = "📡 ${peers.size} Nearby Device(s) Found — Tap to Send!"
+        for (p in peers) {
+            val row = android.widget.LinearLayout(this).apply {
+                orientation = android.widget.LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER_VERTICAL
+                setPadding((10 * dp).toInt(), (8 * dp).toInt(), (10 * dp).toInt(), (8 * dp).toInt())
+                setBackgroundResource(R.drawable.bg_pill_dark)
+                layoutParams = android.widget.LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = (6 * dp).toInt() }
+                setOnClickListener { sendStagedFilesToPeer(p) }
+            }
+            val col = android.widget.LinearLayout(this).apply {
+                orientation = android.widget.LinearLayout.VERTICAL
+                layoutParams = android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            }
+            col.addView(TextView(this).apply {
+                text = "📱 ${p.name}"
+                setTextColor(Color.WHITE)
+                textSize = 13.5f
+                setTypeface(null, android.graphics.Typeface.BOLD)
+            })
+            col.addView(TextView(this).apply {
+                text = "${p.ip}:${p.port}"
+                setTextColor(Color.parseColor("#94A3B8"))
+                textSize = 11f
+            })
+            row.addView(col)
+            row.addView(TextView(this).apply {
+                text = "📤 Send"
+                setTextColor(Color.parseColor("#00D4A8"))
+                textSize = 12.5f
+                setTypeface(null, android.graphics.Typeface.BOLD)
+            })
+            peersContainer.addView(row)
+        }
+    }
+
+    private fun promptPullFromSender() {
+        PremiumSheet.showInput(
+            this,
+            "Pull Files from Sender Phone",
+            "Paste the Sender phone's Wi-Fi Share URL to download all staged files directly",
+            "http://192.168.x.x:8888/?pin=....",
+            "",
+            "Receive Now"
+        ) { raw ->
+            val peer = LocalSendDiscovery.parseManualPeer(raw)
+            if (peer == null) {
+                PremiumToast.make(this, "Invalid Sender URL", Toast.LENGTH_SHORT).show()
+            } else {
+                PremiumToast.make(this, "Pulling files from ${peer.ip}…", Toast.LENGTH_SHORT).show()
+                LocalSendDiscovery.pullStagedFilesFromSender(
+                    peer,
+                    WifiShareServer.resolveReceiveDir(),
+                    onProgress = { st -> runOnUiThread { if (!isFinishing && !isDestroyed) renderTransfer(st) } },
+                    onComplete = { cnt, err ->
+                        runOnUiThread {
+                            if (isFinishing || isDestroyed) return@runOnUiThread
+                            refreshReceivedList()
+                            val msg = if (cnt > 0) "✅ Received $cnt file(s)!" else (err ?: "Nothing received")
+                            PremiumToast.make(this, msg, Toast.LENGTH_LONG).show()
+                        }
+                    }
+                )
+            }
+        }
+    }
+
+    private fun promptManualPeerSend() {
+        val staged = WifiShareServer.sharedFiles.filter { it.exists() }
+        if (staged.isEmpty()) {
+            PremiumToast.make(this, "Add files or apps first using + Files or 📱 Apps", Toast.LENGTH_SHORT).show()
+            return
+        }
+        PremiumSheet.showInput(
+            this,
+            "Send Directly to Device",
+            "Paste the other phone's Wi-Fi Share URL (e.g. http://192.168.1.5:8888/?pin=1234)",
+            "http://192.168.x.x:8888/?pin=....",
+            "",
+            "Send Now"
+        ) { raw ->
+            val peer = LocalSendDiscovery.parseManualPeer(raw)
+            if (peer == null) {
+                PremiumToast.make(this, "Invalid IP or Portal URL", Toast.LENGTH_SHORT).show()
+            } else {
+                sendStagedFilesToPeer(peer)
+            }
+        }
+    }
+
+    private fun sendStagedFilesToPeer(peer: LocalSendDiscovery.Peer) {
+        val staged = WifiShareServer.sharedFiles.filter { it.exists() }
+        if (staged.isEmpty()) {
+            PremiumToast.make(this, "Select files or apps first (+ Files / 📱 Apps)", Toast.LENGTH_SHORT).show()
+            return
+        }
+        PremiumToast.make(this, "Sending ${staged.size} item(s) to ${peer.name}…", Toast.LENGTH_SHORT).show()
+        LocalSendDiscovery.sendFilesToPeer(
+            peer,
+            staged,
+            onProgress = { st ->
+                runOnUiThread {
+                    if (!isFinishing && !isDestroyed) renderTransfer(st)
+                }
+            },
+            onComplete = { sent, failed, err ->
+                runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    val msg = if (failed == 0) "✅ Sent $sent item(s) to ${peer.name}!"
+                    else "Sent $sent, failed $failed${if (!err.isNullOrBlank()) " ($err)" else ""}"
+                    PremiumToast.make(this, msg, Toast.LENGTH_LONG).show()
+                }
+            }
+        )
     }
 
     private fun renderTabs() {
@@ -343,7 +531,10 @@ class WifiShareActivity : AppCompatActivity() {
     }
 
     private fun refreshReceivedList() {
-        val dir = File(LocalFileScanner.primaryRoot(), "Download/TeleCloud_WiFi")
+        val ip = WifiShareServer.localIpAddress()
+        findViewById<TextView>(R.id.wsRecvIdentityTv)?.text =
+            "📡 ${LocalSendDiscovery.deviceDisplayName()} · $ip · PIN ${WifiShareServer.sessionPin}"
+        val dir = WifiShareServer.resolveReceiveDir()
         val list = (dir.listFiles()?.filter { it.isFile }?.sortedByDescending { it.lastModified() } ?: emptyList())
         receivedFiles.clear()
         receivedFiles.addAll(list)
@@ -354,6 +545,10 @@ class WifiShareActivity : AppCompatActivity() {
     }
 
     private fun previewLocalFile(file: File, siblings: List<File>) {
+        if (SplitApkInstaller.isInstallableBundle(file.name)) {
+            SplitApkInstaller.showInstallSheet(this, file)
+            return
+        }
         val ext = file.extension.lowercase(Locale.US)
         val cat = LocalFileScanner.classifyExt(ext)
         if (cat == "image" || cat == "video" || cat == "audio") {

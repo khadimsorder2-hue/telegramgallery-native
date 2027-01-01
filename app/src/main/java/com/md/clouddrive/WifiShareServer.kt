@@ -53,6 +53,20 @@ object WifiShareServer {
     @Volatile var onRequestServed: ((Int) -> Unit)? = null
     @Volatile var onTransferUpdate: ((TransferState) -> Unit)? = null
     @Volatile var onFileReceived: ((File) -> Unit)? = null
+    @Volatile var quickSaveEnabled: Boolean = true
+    @Volatile var onIncomingOffer: ((sender: String, fileName: String, count: Int, sizeBytes: Long, decide: (Boolean) -> Unit) -> Unit)? = null
+
+    fun resolveReceiveDir(): File {
+        val primary = File(rootDir, "Download/TeleCloud_WiFi")
+        try {
+            if (primary.mkdirs() || (primary.exists() && primary.canWrite())) return primary
+        } catch (_: Exception) {}
+        val ctx = appContext
+        val fallback = ctx?.getExternalFilesDir(android.os.Environment.DIRECTORY_DOWNLOADS)?.let { File(it, "TeleCloud_WiFi") }
+            ?: File(rootDir, "TeleCloud_WiFi")
+        fallback.mkdirs()
+        return fallback
+    }
 
     fun isRunning(): Boolean = running.get()
     fun servedCount(): Int = requestCount.get()
@@ -179,6 +193,24 @@ object WifiShareServer {
             val queryStr = if (qIdx >= 0) fullTarget.substring(qIdx + 1) else ""
             val queryParams = parseQuery(queryStr)
 
+            // HTTP Subnet Discovery Ping: GET /p2p-ping (for routers blocking UDP broadcast)
+            if (rawPath == "/p2p-ping" && method == "GET") {
+                val payload = org.json.JSONObject().apply {
+                    put("app", "TeleCloud")
+                    put("name", LocalSendDiscovery.deviceDisplayName())
+                    put("port", port)
+                    put("pin", sessionPin)
+                }.toString()
+                sendJson(out, 200, payload)
+                return
+            }
+
+            // Local WebDAV endpoint (RFC 4918): /webdav/{pin}/... for Windows Explorer / macOS Finder / VLC
+            if (rawPath.startsWith("/webdav/$sessionPin")) {
+                handleWebDav(method, rawPath.removePrefix("/webdav/$sessionPin"), headers, rawIn, out)
+                return
+            }
+
             if (queryParams["pin"] != sessionPin) {
                 sendHtml(
                     out, 403, "403 Forbidden",
@@ -189,6 +221,50 @@ object WifiShareServer {
 
             val reqNum = requestCount.incrementAndGet()
             onRequestServed?.invoke(reqNum)
+
+            // LocalSend-style Incoming Offer Handshake (Accept/Decline when Quick Save is OFF)
+            if (rawPath == "/p2p-offer" && method == "POST") {
+                if (quickSaveEnabled || onIncomingOffer == null) {
+                    sendJson(out, 200, """{"accepted":true}""")
+                } else {
+                    val sender = URLDecoder.decode(queryParams["sender"].orEmpty(), "UTF-8").ifBlank { "Nearby Device" }
+                    val name = URLDecoder.decode(queryParams["name"].orEmpty(), "UTF-8").ifBlank { "File" }
+                    val count = queryParams["count"]?.toIntOrNull() ?: 1
+                    val sz = queryParams["size"]?.toLongOrNull() ?: 0L
+                    val latch = java.util.concurrent.CountDownLatch(1)
+                    var accepted = false
+                    onIncomingOffer?.invoke(sender, name, count, sz) { decision ->
+                        accepted = decision
+                        latch.countDown()
+                    }
+                    latch.await(45, java.util.concurrent.TimeUnit.SECONDS)
+                    if (accepted) sendJson(out, 200, """{"accepted":true}""")
+                    else sendJson(out, 406, """{"accepted":false}""")
+                }
+                return
+            }
+
+            // Staged Send List JSON for Pull-from-Sender: GET /p2p-shared-list?pin=...
+            if (rawPath == "/p2p-shared-list" && method == "GET") {
+                val arr = org.json.JSONArray()
+                sharedFiles.forEachIndexed { idx, f ->
+                    if (f.exists() && f.isFile) {
+                        arr.put(org.json.JSONObject().apply {
+                            put("idx", idx)
+                            put("name", f.name)
+                            put("size", f.length())
+                        })
+                    }
+                }
+                sendJson(out, 200, arr.toString())
+                return
+            }
+
+            // LocalSend-style direct Phone-to-Phone Receiver: POST /p2p-receive?pin=...&name=...
+            if (rawPath == "/p2p-receive" && method == "POST") {
+                handleP2pReceive(rawIn, out, headers, queryParams["name"].orEmpty())
+                return
+            }
 
             // Browser 2-Way Instant Text / Clipboard endpoint: POST /text?pin=...
             if (rawPath == "/text" && method == "POST") {
@@ -209,22 +285,49 @@ object WifiShareServer {
                 return
             }
 
+            // Browser Telegram Cloud Portal: GET /cloud & /cloud/{chatId}?pin=...&sub=...
+            if (rawPath == "/cloud" || rawPath.startsWith("/cloud/")) {
+                sendHtml(out, 200, "200 OK", renderCloudPortalPage(rawPath, queryParams["sub"].orEmpty()))
+                return
+            }
+            // Stream or Download Telegram Cloud file directly to PC/TV browser: GET /cloud-file/{chatId}/{msgId}?pin=...
+            if (rawPath.startsWith("/cloud-file/")) {
+                serveCloudFile(rawPath.removePrefix("/cloud-file/"), headers, out, queryParams["dl"] == "1")
+                return
+            }
+
             // Browser Installed Apps Explorer: GET /apps?pin=...
             if (rawPath == "/apps") {
                 sendHtml(out, 200, "200 OK", renderInstalledAppsPage())
                 return
             }
 
-            // Direct APK Download from Browser: GET /apk/{packageName}?pin=...
+            // Direct APK / Split APKS Download from Browser: GET /apk/{packageName}?pin=...
             if (rawPath.startsWith("/apk/")) {
                 val pkg = URLDecoder.decode(rawPath.removePrefix("/apk/"), "UTF-8").trim()
                 val ctx = appContext
+                var tempBundle: File? = null
                 val apkFile = try {
-                    val ai = ctx?.packageManager?.getApplicationInfo(pkg, 0)
-                    ai?.sourceDir?.let { File(it) }
+                    val pm = ctx?.packageManager
+                    val ai = pm?.getApplicationInfo(pkg, 0)
+                    val base = ai?.sourceDir?.let { File(it) }
+                    val splits = ai?.splitSourceDirs?.map { File(it) }?.filter { it.exists() }.orEmpty()
+                    if (base != null && base.exists() && splits.isNotEmpty() && ctx != null) {
+                        val safeName = (pm.getApplicationLabel(ai)?.toString() ?: pkg)
+                            .replace(Regex("[^A-Za-z0-9._-]"), "_")
+                        val cacheDir = File(ctx.cacheDir, "wifi_apks_out").apply { mkdirs() }
+                        val outApks = File(cacheDir, "${safeName}.apks")
+                        if (outApks.exists()) outApks.delete()
+                        net.lingala.zip4j.ZipFile(outApks).addFiles(listOf(base) + splits)
+                        tempBundle = outApks
+                        outApks
+                    } else {
+                        base
+                    }
                 } catch (_: Exception) { null }
                 if (apkFile != null && apkFile.exists()) {
                     serveFile(out, apkFile, headers, false)
+                    try { tempBundle?.delete() } catch (_: Exception) {}
                 } else {
                     sendHtml(out, 404, "404 Not Found", "<h3>APK not found</h3>")
                 }
@@ -462,6 +565,7 @@ body{background:#0B111A;color:#F8FAFC;font-family:-apple-system,BlinkMacSystemFo
   <div class="logo">📡 TeleCloud <span class="badge">Wi-Fi Share</span></div>
   <span class="badge" style="background:rgba(34,197,94,.14);color:#4ADE80">${LocalFileScanner.freeSpaceSummary(rootDir)}</span>
   <div class="spacer"></div>
+  <a class="btn2" href="/cloud?pin=$sessionPin">☁️ Cloud</a>
   <a class="btn2" href="/apps?pin=$sessionPin">📱 Apps</a>
   <a class="btn2" href="/Download/TeleCloud_WiFi?pin=$sessionPin">📥 Received</a>
   <button class="btn2" onclick="copyPortal()">🔗 Copy Link</button>
@@ -751,7 +855,7 @@ body{margin:0;background:#0B111A;color:#F8FAFC;font-family:-apple-system,Segoe U
         val ctx = appContext
         val pm = ctx?.packageManager
         val list = try { pm?.getInstalledApplications(0) ?: emptyList() } catch (_: Exception) { emptyList() }
-        val userApps = list.filter { (it.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) == 0 }
+        val userApps = list.filter { ((it.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) == 0 || (it.flags and android.content.pm.ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0 || pm.getLaunchIntentForPackage(it.packageName) != null) }
             .sortedBy { try { pm?.getApplicationLabel(it).toString().lowercase(Locale.US) } catch (_: Exception) { it.packageName } }
         for (ai in userApps) {
             val src = ai.sourceDir ?: continue
@@ -768,5 +872,223 @@ body{margin:0;background:#0B111A;color:#F8FAFC;font-family:-apple-system,Segoe U
 function filterApps(){var q=document.getElementById('aq').value.toLowerCase();document.querySelectorAll('.app-item').forEach(function(el){el.style.display=el.dataset.name.indexOf(q)>=0?'flex':'none';});}
 </script></body></html>""")
         return sb.toString()
+    }
+
+    // ------------------------------------------------------------------
+    // Browser /cloud Portal (Telegram Channels + Nested Subfolders) v35.7
+    // ------------------------------------------------------------------
+    private fun renderCloudPortalPage(rawPath: String, subFilter: String): String {
+        val ctx = appContext
+        val sb = StringBuilder()
+        sb.append("<!doctype html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>")
+        sb.append("<title>TeleCloud • Cloud Portal</title><style>")
+        sb.append("body{margin:0;background:#080E16;color:#F8FAFC;font-family:-apple-system,Segoe UI,Roboto,sans-serif;}")
+        sb.append(".top{display:flex;align-items:center;gap:10px;padding:14px 18px;background:#0E1726;border-bottom:1px solid rgba(255,255,255,.08);}")
+        sb.append(".btn{background:#1E293B;color:#fff;text-decoration:none;padding:8px 14px;border-radius:10px;font-size:13px;font-weight:600;}")
+        sb.append(".wrap{max-width:960px;margin:18px auto;padding:0 16px;}")
+        sb.append(".row{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;background:#111B2B;border-radius:12px;margin-bottom:8px;text-decoration:none;color:#fff;}")
+        sb.append(".sub{color:#94A3B8;font-size:12px;}")
+        sb.append("</style></head><body><div class='top'><a class='btn' href='/?pin=$sessionPin'>⬅️ Local</a>")
+        sb.append("<a class='btn' href='/cloud?pin=$sessionPin'>☁️ All Cloud Folders</a>")
+        sb.append("<span class='sub' style='margin-left:auto'>WebDAV: /webdav/$sessionPin/</span></div><div class='wrap'>")
+
+        if (ctx == null) {
+            sb.append("<p>Context unavailable.</p></div></body></html>")
+            return sb.toString()
+        }
+
+        if (rawPath == "/cloud") {
+            sb.append("<h2>☁️ Telegram Cloud Folders</h2>")
+            sb.append("<a class='row' href='/cloud/0?pin=$sessionPin'><div><b>☁️ Saved Messages</b><div class='sub'>Default Telegram Cloud</div></div><span>Open →</span></a>")
+            for (f in Prefs.folders(ctx)) {
+                sb.append("<a class='row' href='/cloud/${f.chatId}?pin=$sessionPin'><div><b>${f.emoji.ifBlank { "📁" }} ${escapeHtml(f.title)}</b><div class='sub'>Private Cloud Channel</div></div><span>Open →</span></a>")
+            }
+        } else {
+            val cid = rawPath.removePrefix("/cloud/").trim('/').toLongOrNull() ?: 0L
+            val entries = CloudIndexCache.loadChannelEntries(ctx, cid)
+            val normSub = CloudSubfolderHelper.normalizePath(subFilter)
+            val allSubs = entries.mapNotNull { it.subPath.ifBlank { null } }.distinct().sorted()
+            val childSubs = CloudSubfolderHelper.directChildren(allSubs, normSub.ifBlank { null })
+            sb.append("<h2>📂 Cloud Folder ${if (normSub.isNotBlank()) "/$normSub" else ""}</h2>")
+            if (normSub.isNotBlank()) {
+                val parent = CloudSubfolderHelper.parentPath(normSub).orEmpty()
+                sb.append("<a class='row' href='/cloud/$cid?pin=$sessionPin&sub=${URLEncoder.encode(parent, "UTF-8")}'><b>⬆️ Back</b></a>")
+            }
+            for (cs in childSubs) {
+                sb.append("<a class='row' href='/cloud/$cid?pin=$sessionPin&sub=${URLEncoder.encode(cs, "UTF-8")}'><div><b>📁 ${escapeHtml(CloudSubfolderHelper.leafName(cs))}</b><div class='sub'>Subfolder</div></div><span>Open →</span></a>")
+            }
+            val visible = entries.filter { e ->
+                if (normSub.isBlank()) true
+                else e.subPath.equals(normSub, true) || e.subPath.lowercase().startsWith("${normSub.lowercase()}/")
+            }
+            if (visible.isEmpty()) {
+                sb.append("<p class='sub'>Open this folder once in TeleCloud on your phone to sync its offline index for browser streaming.</p>")
+            }
+            for (e in visible.take(250)) {
+                val url = "/cloud-file/$cid/${e.messageId}?pin=$sessionPin"
+                sb.append("<div class='row'><div><b>📄 ${escapeHtml(e.fileName)}</b><div class='sub'>${Media.formatBytes(e.sizeBytes)} ${if (e.subPath.isNotBlank()) "• /${escapeHtml(e.subPath)}" else ""}</div></div>")
+                sb.append("<div style='display:flex;gap:8px'><a class='btn' href='$url' target='_blank'>👁️ View</a><a class='btn' href='$url&dl=1'>⬇️ Save</a></div></div>")
+            }
+        }
+        sb.append("</div></body></html>")
+        return sb.toString()
+    }
+
+    private fun serveCloudFile(spec: String, headers: Map<String, String>, out: OutputStream, forceDownload: Boolean) {
+        val parts = spec.trim('/').split('/')
+        val rawCid = parts.getOrNull(0)?.toLongOrNull() ?: 0L
+        val mid = parts.getOrNull(1)?.toLongOrNull()
+        if (mid == null) {
+            sendHtml(out, 404, "404 Not Found", "<h3>Invalid file reference</h3>")
+            return
+        }
+        val cid = if (rawCid == 0L) Td.savedChatId() else rawCid
+        val msg = Td.cast<org.drinkless.tdlib.TdApi.Message>(
+            Td.sendSync(org.drinkless.tdlib.TdApi.GetMessage(cid, mid), 15)
+        )
+        val item = msg?.let { Media.Item.fromMessage(it) }
+        val mf = item?.mainFile()
+        val dl = if (mf != null) Td.downloadFileBlocking(cid, mid, mf.id, 180) else null
+        val path = dl?.local?.path
+        val f = if (!path.isNullOrEmpty()) File(path) else null
+        if (f != null && f.exists()) {
+            serveFile(out, f, headers, forceDownload)
+        } else {
+            sendHtml(out, 404, "404 Not Found", "<h3>Could not fetch file from Telegram</h3>")
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // RFC 4918 Lightweight Local WebDAV Server (/webdav/{pin}/...) v35.7
+    // ------------------------------------------------------------------
+    private fun handleWebDav(
+        method: String,
+        subPath: String,
+        headers: Map<String, String>,
+        rawIn: InputStream,
+        out: OutputStream
+    ) {
+        val decoded = URLDecoder.decode(subPath.ifBlank { "/" }, "UTF-8").trimStart('/')
+        val target = resolveSafe(decoded)
+        when (method.uppercase(Locale.US)) {
+            "OPTIONS" -> {
+                val resp = "HTTP/1.1 200 OK\r\nDAV: 1, 2\r\nAllow: OPTIONS, PROPFIND, GET, HEAD, MKCOL, DELETE\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                out.write(resp.toByteArray(Charsets.US_ASCII))
+                out.flush()
+            }
+            "PROPFIND" -> {
+                if (target == null || !target.exists()) {
+                    sendHtml(out, 404, "404 Not Found", "Not found")
+                    return
+                }
+                val depth = headers["depth"] ?: "1"
+                val xml = StringBuilder("<?xml version=\"1.0\" encoding=\"utf-8\"?><D:multistatus xmlns:D=\"DAV:\">")
+                fun appendEntry(f: File, href: String) {
+                    xml.append("<D:response><D:href>").append(href).append("</D:href><D:propstat><D:prop>")
+                    if (f.isDirectory) xml.append("<D:resourcetype><D:collection/></D:resourcetype>")
+                    else xml.append("<D:resourcetype/><D:getcontentlength>").append(f.length()).append("</D:getcontentlength>")
+                    xml.append("<D:displayname>").append(escapeHtml(f.name)).append("</D:displayname>")
+                    xml.append("</D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response>")
+                }
+                val baseHref = "/webdav/$sessionPin/${decoded.trimEnd('/')}" + if (target.isDirectory && decoded.isNotEmpty()) "/" else ""
+                appendEntry(target, baseHref)
+                if (target.isDirectory && depth != "0") {
+                    target.listFiles()?.filter { !it.name.startsWith(".") }?.take(300)?.forEach { child ->
+                        val childHref = baseHref.trimEnd('/') + "/" + URLEncoder.encode(child.name, "UTF-8").replace("+", "%20") + if (child.isDirectory) "/" else ""
+                        appendEntry(child, childHref)
+                    }
+                }
+                xml.append("</D:multistatus>")
+                val bytes = xml.toString().toByteArray(Charsets.UTF_8)
+                val hdr = "HTTP/1.1 207 Multi-Status\r\nContent-Type: application/xml; charset=utf-8\r\nContent-Length: ${bytes.size}\r\nConnection: close\r\n\r\n"
+                out.write(hdr.toByteArray(Charsets.US_ASCII))
+                out.write(bytes)
+                out.flush()
+            }
+            "GET", "HEAD" -> {
+                if (target != null && target.exists() && target.isFile) {
+                    serveFile(out, target, headers, false)
+                } else {
+                    sendHtml(out, 404, "404 Not Found", "Not found")
+                }
+            }
+            "MKCOL" -> {
+                val ok = target != null && target.mkdirs()
+                val code = if (ok) "201 Created" else "405 Method Not Allowed"
+                out.write("HTTP/1.1 $code\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray(Charsets.US_ASCII))
+                out.flush()
+            }
+            "DELETE" -> {
+                val ok = target != null && target.exists() && target.deleteRecursively()
+                val code = if (ok) "204 No Content" else "404 Not Found"
+                out.write("HTTP/1.1 $code\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray(Charsets.US_ASCII))
+                out.flush()
+            }
+            else -> {
+                out.write("HTTP/1.1 405 Method Not Allowed\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray(Charsets.US_ASCII))
+                out.flush()
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // LocalSend-style Direct Phone-to-Phone Receiver: POST /p2p-receive
+    // ------------------------------------------------------------------
+    private fun handleP2pReceive(
+        rawIn: InputStream,
+        out: OutputStream,
+        headers: Map<String, String>,
+        rawName: String
+    ) {
+        val total = headers["content-length"]?.toLongOrNull() ?: 0L
+        val decodedName = try { URLDecoder.decode(rawName, "UTF-8") } catch (_: Exception) { rawName }
+        val safeName = decodedName.ifBlank { "received_${System.currentTimeMillis()}.bin" }
+            .replace(Regex("[/\\\\:*?\"<>|]"), "_")
+        val destDir = resolveReceiveDir()
+        var dst = File(destDir, safeName)
+        if (dst.exists()) {
+            val base = safeName.substringBeforeLast('.', safeName)
+            val ext = if (safeName.contains('.')) ".${safeName.substringAfterLast('.')}" else ""
+            dst = File(destDir, "${base}_${System.currentTimeMillis() % 10000}$ext")
+        }
+        val startMs = System.currentTimeMillis()
+        var received = 0L
+        var lastEmit = 0L
+        try {
+            val buf = ByteArray(128 * 1024)
+            java.io.BufferedOutputStream(java.io.FileOutputStream(dst), 128 * 1024).use { bos ->
+                var remaining = if (total > 0L) total else Long.MAX_VALUE
+                while (remaining > 0L) {
+                    val toRead = minOf(buf.size.toLong(), remaining).toInt()
+                    val n = rawIn.read(buf, 0, toRead)
+                    if (n <= 0) break
+                    bos.write(buf, 0, n)
+                    received += n
+                    if (total > 0L) remaining -= n
+                    val now = System.currentTimeMillis()
+                    if (now - lastEmit >= 180L || (total > 0L && received >= total)) {
+                        lastEmit = now
+                        val sec = ((now - startMs).coerceAtLeast(1L)) / 1000.0
+                        val bps = (received / sec).toLong().coerceAtLeast(1L)
+                        val eta = if (total > received) ((total - received) / bps) else 0L
+                        val st = TransferState(true, "RECEIVING", dst.name, received, total.coerceAtLeast(received), bps, eta)
+                        currentTransfer = st
+                        try { onTransferUpdate?.invoke(st) } catch (_: Exception) {}
+                    }
+                }
+                bos.flush()
+            }
+            val doneSt = TransferState(active = false)
+            currentTransfer = doneSt
+            try { onTransferUpdate?.invoke(doneSt) } catch (_: Exception) {}
+            try { onFileReceived?.invoke(dst) } catch (_: Exception) {}
+            sendJson(out, 200, """{"ok":true,"name":"${dst.name}","bytes":$received}""")
+        } catch (e: Exception) {
+            runCatching { dst.delete() }
+            val doneSt = TransferState(active = false)
+            currentTransfer = doneSt
+            try { onTransferUpdate?.invoke(doneSt) } catch (_: Exception) {}
+            sendJson(out, 500, """{"ok":false,"error":"${e.message}"}""")
+        }
     }
 }

@@ -1,0 +1,283 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="#080E16">
+
+    <!-- Top Bar -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="56dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingStart="8dp"
+        android:paddingEnd="14dp">
+
+        <ImageButton
+            android:id="@+id/backBtn"
+            android:layout_width="42dp"
+            android:layout_height="42dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:src="@drawable/ic_back"
+            android:contentDescription="Back" />
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="6dp"
+            android:text="Google Drive সেটআপ"
+            android:textColor="#FFFFFF"
+            android:textSize="18sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/openDriveBtn"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:paddingTop="6dp"
+            android:paddingBottom="6dp"
+            android:text="Drive খুলুন →"
+            android:textColor="#00D4A8"
+            android:textSize="13sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
+    </LinearLayout>
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:fillViewport="true">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingStart="18dp"
+            android:paddingEnd="18dp"
+            android:paddingTop="6dp"
+            android:paddingBottom="32dp">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="☁️ নিজস্ব Google Cloud দিয়ে ফ্রি &amp; আনলিমিটেড ব্রিজ"
+                android:textColor="#FFFFFF"
+                android:textSize="16sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:layout_marginBottom="16dp"
+                android:text="কোনো থার্ড-পার্টি সার্ভার ছাড়াই আপনার ফোন থেকে সরাসরি Google Drive ↔ Telegram কপি/মুভ হবে। ২ GB-এর বড় ফাইল অটোমেটিক স্প্লিট হয়ে আপলোড হবে। নিচের ৪টি ধাপ একবার করলেই হয়ে যাবে:"
+                android:textColor="#94A3B8"
+                android:textSize="13sp"
+                android:lineSpacingMultiplier="1.25" />
+
+            <!-- Step 1 -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="14dp"
+                android:layout_marginBottom="10dp"
+                android:background="#111C2A">
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="ধাপ ১: Google Cloud Project তৈরি করুন"
+                    android:textColor="#FFFFFF"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="নিচের বাটনে ক্লিক করে যেকোনো নাম (যেমন: TeleCloud) দিয়ে Create চাপুন।"
+                    android:textColor="#94A3B8"
+                    android:textSize="12.5sp" />
+                <Button
+                    android:id="@+id/step1Btn"
+                    android:layout_width="match_parent"
+                    android:layout_height="40dp"
+                    android:layout_marginTop="8dp"
+                    android:text="🔗 ধাপ ১ লিংক ওপেন করুন (Create Project)"
+                    android:textAllCaps="false"
+                    android:textSize="13sp" />
+            </LinearLayout>
+
+            <!-- Step 2 -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="14dp"
+                android:layout_marginBottom="10dp"
+                android:background="#111C2A">
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="ধাপ ২: Google Drive API চালু (Enable) করুন"
+                    android:textColor="#FFFFFF"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="পেজ খুললে উপরে আপনার নতুন Project সিলেক্ট করে নীল 'ENABLE' বাটনে চাপুন।"
+                    android:textColor="#94A3B8"
+                    android:textSize="12.5sp" />
+                <Button
+                    android:id="@+id/step2Btn"
+                    android:layout_width="match_parent"
+                    android:layout_height="40dp"
+                    android:layout_marginTop="8dp"
+                    android:text="🔗 ধাপ ২ লিংক ওপেন করুন (Enable Drive API)"
+                    android:textAllCaps="false"
+                    android:textSize="13sp" />
+            </LinearLayout>
+
+            <!-- Step 3 -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="14dp"
+                android:layout_marginBottom="10dp"
+                android:background="#111C2A">
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="ধাপ ৩: OAuth Consent ও Test User যোগ করুন"
+                    android:textColor="#FFFFFF"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="প্রথমে Get Started → App name (TeleCloud) → External সিলেক্ট করে Save করুন। এরপর Audience পেজে গিয়ে Test Users-এ আপনার নিজের Gmail যোগ করুন (এটা না দিলে লগইন ব্লক হবে)।"
+                    android:textColor="#94A3B8"
+                    android:textSize="12.5sp" />
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:layout_marginTop="8dp">
+                    <Button
+                        android:id="@+id/step3Btn"
+                        android:layout_width="0dp"
+                        android:layout_height="40dp"
+                        android:layout_weight="1"
+                        android:layout_marginEnd="6dp"
+                        android:text="🔗 Auth Overview"
+                        android:textAllCaps="false"
+                        android:textSize="12.5sp" />
+                    <Button
+                        android:id="@+id/step3bBtn"
+                        android:layout_width="0dp"
+                        android:layout_height="40dp"
+                        android:layout_weight="1"
+                        android:text="👤 Test Users যোগ"
+                        android:textAllCaps="false"
+                        android:textSize="12.5sp" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- Step 4 -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="14dp"
+                android:layout_marginBottom="16dp"
+                android:background="#111C2A">
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="ধাপ ৪: Desktop App Client ID তৈরি করুন"
+                    android:textColor="#FFFFFF"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="Application type অবশ্যই 'Desktop app' সিলেক্ট করে Create চাপুন। এরপর পাওয়া Client ID এবং Client Secret কপি করে নিচে পেস্ট করুন।"
+                    android:textColor="#94A3B8"
+                    android:textSize="12.5sp" />
+                <Button
+                    android:id="@+id/step4Btn"
+                    android:layout_width="match_parent"
+                    android:layout_height="40dp"
+                    android:layout_marginTop="8dp"
+                    android:text="🔗 ধাপ ৪ লিংক ওপেন করুন (Create OAuth Client)"
+                    android:textAllCaps="false"
+                    android:textSize="13sp" />
+            </LinearLayout>
+
+            <!-- Step 5: Credentials & Connect -->
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="ধাপ ৫: Client ID ও Secret বসিয়ে কানেক্ট করুন"
+                android:textColor="#FFFFFF"
+                android:textSize="15sp"
+                android:textStyle="bold"
+                android:layout_marginBottom="8dp" />
+
+            <EditText
+                android:id="@+id/clientIdInput"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:background="#111C2A"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp"
+                android:hint="Client ID (...apps.googleusercontent.com)"
+                android:textColor="#FFFFFF"
+                android:textColorHint="#64748B"
+                android:textSize="13sp"
+                android:singleLine="true" />
+
+            <EditText
+                android:id="@+id/clientSecretInput"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:layout_marginTop="10dp"
+                android:background="#111C2A"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp"
+                android:hint="Client Secret (GOCSPX-...)"
+                android:textColor="#FFFFFF"
+                android:textColorHint="#64748B"
+                android:textSize="13sp"
+                android:singleLine="true" />
+
+            <TextView
+                android:id="@+id/statusText"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:textColor="#00D4A8"
+                android:textSize="13sp"
+                android:visibility="gone" />
+
+            <Button
+                android:id="@+id/connectBtn"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:layout_marginTop="14dp"
+                android:text="☁️ Google Drive কানেক্ট করুন"
+                android:textAllCaps="false"
+                android:textSize="15sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+    </ScrollView>
+</LinearLayout>

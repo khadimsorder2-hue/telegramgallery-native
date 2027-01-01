@@ -103,7 +103,7 @@ object LocalFileScanner {
         extLower in VID_EXTS -> "video"
         extLower in AUD_EXTS -> "audio"
         extLower == "pdf" -> "pdf"
-        extLower == "apk" -> "apk"
+        extLower in setOf("apk", "apks", "xapk", "apkm") -> "apk"
         extLower in ARCH_EXTS -> "archive"
         extLower in DOC_EXTS -> "doc"
         else -> "other"

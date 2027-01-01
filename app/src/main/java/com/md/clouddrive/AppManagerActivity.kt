@@ -108,7 +108,10 @@ class AppManagerActivity : AppCompatActivity() {
                 val src = ai.sourceDir ?: continue
                 val f = File(src)
                 if (!f.exists()) continue
-                val isSys = (ai.flags and ApplicationInfo.FLAG_SYSTEM) != 0
+                val isPureSystem = (ai.flags and ApplicationInfo.FLAG_SYSTEM) != 0 &&
+                    (ai.flags and ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) == 0 &&
+                    pm.getLaunchIntentForPackage(ai.packageName) == null
+                val isSys = isPureSystem
                 val label = try { pm.getApplicationLabel(ai).toString() } catch (_: Exception) { ai.packageName }
                 val ver = try { pm.getPackageInfo(ai.packageName, 0).versionName ?: "" } catch (_: Exception) { "" }
                 val ic = try { pm.getApplicationIcon(ai) } catch (_: Exception) { null }
@@ -140,9 +143,20 @@ class AppManagerActivity : AppCompatActivity() {
         return try {
             destDir.mkdirs()
             val clean = "${app.name}_v${app.version}".replace(Regex("[^A-Za-z0-9._-]"), "_")
-            val target = File(destDir, "$clean.apk")
-            File(app.apkPath).copyTo(target, overwrite = true)
-            target
+            val ai = try { packageManager.getApplicationInfo(app.pkg, 0) } catch (_: Exception) { null }
+            val splits = ai?.splitSourceDirs?.map { File(it) }?.filter { it.exists() }.orEmpty()
+            if (splits.isNotEmpty()) {
+                // Modern Split APK bundle (.apks) so WhatsApp/Facebook/Games install properly on other phones!
+                val target = File(destDir, "$clean.apks")
+                if (target.exists()) target.delete()
+                val allParts = mutableListOf(File(app.apkPath)).apply { addAll(splits) }
+                net.lingala.zip4j.ZipFile(target).addFiles(allParts)
+                target
+            } else {
+                val target = File(destDir, "$clean.apk")
+                File(app.apkPath).copyTo(target, overwrite = true)
+                target
+            }
         } catch (_: Exception) {
             null
         }

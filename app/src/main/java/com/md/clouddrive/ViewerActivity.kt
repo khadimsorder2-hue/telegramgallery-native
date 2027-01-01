@@ -879,7 +879,13 @@ class ViewerActivity : AppCompatActivity() {
         when (fName.substringAfterLast('.', "").lowercase()) {
             "zip" -> ZipViewerActivity.open(this@ViewerActivity, path, fName)
             "pdf" -> PdfViewerActivity.open(this@ViewerActivity, path, fName)
-            else -> UniversalFileViewerActivity.open(this@ViewerActivity, path, fName)
+            else -> {
+                if (SplitApkInstaller.isInstallableBundle(fName)) {
+                    SplitApkInstaller.showInstallSheet(this@ViewerActivity, File(path))
+                } else {
+                    UniversalFileViewerActivity.open(this@ViewerActivity, path, fName)
+                }
+            }
         }
     }
 
@@ -1622,8 +1628,8 @@ class ViewerActivity : AppCompatActivity() {
 
         if (videoHolder != null) {
             // Orientation is dictated by the video's own aspect ratio (locked):
-            // portrait stays portrait, wide videos flip to landscape. No free sensor
-            // rotation and no manual rotate — see onVideoSizeChanged.
+            // portrait stays portrait, wide videos flip to landscape. No free
+            // sensor rotation and no manual rotate — see onVideoSizeChanged.
             requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
             videoHolder.playerView.player = player
             applyOrientationResizeMode(videoHolder.playerView)

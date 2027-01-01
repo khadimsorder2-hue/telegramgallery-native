@@ -157,7 +157,7 @@ class LocalFilesActivity : AppCompatActivity() {
                 }
             }
         }
-        gridCols = getSharedPreferences("telecloud_local_grid", MODE_PRIVATE).getInt("cols", 2).coerceIn(2, 4)
+        gridCols = getSharedPreferences("telecloud_local_grid", MODE_PRIVATE).getInt("cols_v2", 3).coerceIn(2, 5)
         gridLm = GridLayoutManager(this, gridCols)
         gridView.layoutManager = gridLm
         gridView.setHasFixedSize(true)
@@ -196,6 +196,7 @@ class LocalFilesActivity : AppCompatActivity() {
 
         findViewById<View>(R.id.lfBackBtn).setOnClickListener { handleBackNavigation() }
         findViewById<View>(R.id.lfColumnsBtn).setOnClickListener { cycleGridColumns() }
+        updateGridBtnIcon()
         findViewById<View>(R.id.lfSortBtn).setOnClickListener { showSortSheet() }
         findViewById<View>(R.id.lfSelectBtn).setOnClickListener { toggleSelectMode() }
         findViewById<View>(R.id.lfMoreBtn).setOnClickListener { showMoreSheet() }
@@ -453,18 +454,33 @@ class LocalFilesActivity : AppCompatActivity() {
         loadEntries()
     }
 
+    private fun updateGridBtnIcon() {
+        val btn = findViewById<ImageButton>(R.id.lfColumnsBtn) ?: return
+        val iconRes = when (gridCols) {
+            2 -> R.drawable.ic_grid_2
+            3 -> R.drawable.ic_grid_3
+            else -> R.drawable.ic_grid_4
+        }
+        btn.setImageResource(iconRes)
+    }
+
     private fun setGridColumns(cols: Int) {
-        val clamped = cols.coerceIn(2, 4)
-        if (clamped == gridCols && gridLm.spanCount == clamped) return
+        val clamped = cols.coerceIn(2, 5)
+        if (clamped == gridCols && gridLm.spanCount == clamped) {
+            updateGridBtnIcon()
+            return
+        }
         gridCols = clamped
-        getSharedPreferences("telecloud_local_grid", MODE_PRIVATE).edit().putInt("cols", gridCols).apply()
+        getSharedPreferences("telecloud_local_grid", MODE_PRIVATE).edit().putInt("cols_v2", gridCols).apply()
         gridLm.spanCount = gridCols
+        updateGridBtnIcon()
         UiPolish.hapticTick(gridView)
         adapter.notifyDataSetChanged()
         val label = when (gridCols) {
-            2 -> "2 Columns • Large Icons"
-            3 -> "3 Columns • Medium Icons"
-            else -> "4 Columns • Compact"
+            2 -> "Grid: 2 Columns · Large"
+            3 -> "Grid: 3 Columns · Balanced"
+            4 -> "Grid: 4 Columns · Compact"
+            else -> "Grid: 5 Columns · Ultra Compact"
         }
         PremiumToast.make(this, label, Toast.LENGTH_SHORT).show()
     }
@@ -473,6 +489,7 @@ class LocalFilesActivity : AppCompatActivity() {
         val next = when (gridCols) {
             2 -> 3
             3 -> 4
+            4 -> 5
             else -> 2
         }
         setGridColumns(next)
@@ -1393,6 +1410,10 @@ class LocalFilesActivity : AppCompatActivity() {
     }
 
     private fun openLocalFile(entry: LocalFileScanner.LocalEntry, sourceView: View? = null) {
+        if (SplitApkInstaller.isInstallableBundle(entry.name)) {
+            SplitApkInstaller.showInstallSheet(this, entry.file)
+            return
+        }
         when (entry.category) {
             "image", "video", "audio" -> {
                 val mediaSiblings = displayed.filter {
@@ -1636,11 +1657,15 @@ class LocalFilesActivity : AppCompatActivity() {
             holder.icon.tag = apkPath
             iconExecutor.execute {
                 try {
-                    val pm = packageManager
-                    val info = pm.getPackageArchiveInfo(apkPath, 0) ?: return@execute
-                    info.applicationInfo?.sourceDir = apkPath
-                    info.applicationInfo?.publicSourceDir = apkPath
-                    val dr = info.applicationInfo?.loadIcon(pm) ?: return@execute
+                    val dr = if (SplitApkInstaller.isSplitBundle(apkPath)) {
+                        SplitApkInstaller.inspectBundle(this@LocalFilesActivity, File(apkPath))?.icon
+                    } else {
+                        val pm = packageManager
+                        val info = pm.getPackageArchiveInfo(apkPath, 0)
+                        info?.applicationInfo?.sourceDir = apkPath
+                        info?.applicationInfo?.publicSourceDir = apkPath
+                        info?.applicationInfo?.loadIcon(pm)
+                    } ?: return@execute
                     apkIconCache.put(apkPath, dr)
                     runOnUiThread {
                         if (!isFinishing && !isDestroyed && holder.icon.tag == apkPath) {

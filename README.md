@@ -1,6 +1,27 @@
-# TeleCloud (Native) — v35.6
+# TeleCloud (Native) — v36.8
 
 100% native Android — Telegram TDLib only, no WebView. Your Telegram account becomes a personal cloud drive.
+
+## What's new in v36.8
+
+### Cloud expansion
+- Google Drive integration (setup wizard + native client)
+- Cloud Bridge Hub — unified sync hub with foreground sync service
+- Dual-Pane Transfer — side-by-side folder-to-folder moves
+- Cloud Analytics — storage insights & usage breakdown
+- Nested Virtual Subfolders inside private channels
+- Split APK installer (install bundled splits in one tap)
+- Home-screen folder shortcuts
+
+### Carried over (from 35.6)
+- Video orientation locked to the video's own aspect ratio — no free
+  sensor rotation, no manual rotate button
+- Telegram-style date-grouped gallery in every sort order
+  (Settings › Gallery › "Show dates")
+- Per-account cloud & sync folders — account switching shows only that
+  account's folders
+- A+/A− and Find in top ⋮ options menus (universal viewer + editor)
+- All viewers follow the Home theme (light / dark / AMOLED)
 
 ## What's new in v35.6
 

@@ -35,10 +35,11 @@ import androidx.appcompat.widget.SwitchCompat
 class UploadActivity : AppCompatActivity() {
 
     companion object {
-        fun start(context: Context, uris: ArrayList<Uri>, defaultChatId: Long = 0L) {
+        fun start(context: Context, uris: ArrayList<Uri>, defaultChatId: Long = 0L, defaultCaption: String = "") {
             val i = Intent(context, UploadActivity::class.java).apply {
                 putParcelableArrayListExtra("uris", uris)
                 putExtra("defaultChatId", defaultChatId)
+                if (defaultCaption.isNotBlank()) putExtra("defaultCaption", defaultCaption)
             }
             context.startActivity(i)
         }
@@ -194,6 +195,8 @@ class UploadActivity : AppCompatActivity() {
             zipOptionsBox.visibility = if (checked) View.VISIBLE else View.GONE
         }
         captionInput = findViewById(R.id.captionInput)
+        val initialCaption = intent.getStringExtra("defaultCaption").orEmpty()
+        if (initialCaption.isNotBlank()) captionInput.setText(initialCaption)
         bottomActionBar = findViewById(R.id.bottomActionBar)
         startBtn = findViewById(R.id.startBtn)
         fileList = findViewById(R.id.fileList)

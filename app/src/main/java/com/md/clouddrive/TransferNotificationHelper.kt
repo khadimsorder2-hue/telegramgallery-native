@@ -178,4 +178,52 @@ object TransferNotificationHelper {
         val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
         try { nm.cancel(ID_BG_AUDIO) } catch (_: Exception) {}
     }
+
+    private const val ID_BRIDGE = 106
+    private const val ID_BRIDGE_DONE = 107
+    @Volatile private var lastBridgeNotifMs = 0L
+
+    fun showBridgeProgress(ctx: Context, title: String, detail: String, pct: Int, force: Boolean = false) {
+        val now = System.currentTimeMillis()
+        if (!force && now - lastBridgeNotifMs < 600L) return
+        lastBridgeNotifMs = now
+        val nm = ensureChannels(ctx) ?: return
+        val pi = PendingIntent.getActivity(
+            ctx, 16,
+            Intent(ctx, CloudBridgeHubActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val notif = NotificationCompat.Builder(ctx, CH_PROGRESS)
+            .setSmallIcon(R.drawable.ic_upload)
+            .setContentTitle(title)
+            .setContentText(detail)
+            .setProgress(100, pct.coerceIn(0, 100), pct < 0)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setContentIntent(pi)
+            .build()
+        try { nm.notify(ID_BRIDGE, notif) } catch (_: Throwable) {}
+    }
+
+    fun showBridgeDone(ctx: Context, title: String, message: String) {
+        val nm = ensureChannels(ctx) ?: return
+        try { nm.cancel(ID_BRIDGE) } catch (_: Throwable) {}
+        val pi = PendingIntent.getActivity(
+            ctx, 17,
+            Intent(ctx, CloudBridgeHubActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val notif = NotificationCompat.Builder(ctx, CH_DONE)
+            .setSmallIcon(R.drawable.ic_upload)
+            .setContentTitle(title)
+            .setContentText(message)
+            .setAutoCancel(true)
+            .setContentIntent(pi)
+            .build()
+        try { nm.notify(ID_BRIDGE_DONE, notif) } catch (_: Throwable) {}
+    }
 }

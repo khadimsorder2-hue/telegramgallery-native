@@ -67,6 +67,31 @@ class MainActivity : AppCompatActivity() {
     private val galleryRows = mutableListOf<Row>()
     private val menuFeatures = mutableListOf<MenuFeature>()
     private val recentItems = mutableListOf<Media.Item>()
+    private val recentDisplayed = mutableListOf<Media.Item>()
+    private var recentFilterMode = 0 // 0=All, 1=Photos, 2=Videos, 3=Docs, 4=Audio
+    private val tbHomeTransferListener: (TeraBoxClient.TransferState) -> Unit = { st ->
+        if (st.active) {
+            liveCard.visibility = View.VISIBLE
+            liveTitle.text = "${st.title} (${st.doneFiles}/${st.totalFiles}) · ${st.currentFile}"
+            livePct.text = "${st.filePct}%"
+            liveBar.progress = st.filePct
+            val spd = if (st.bytesPerSec > 0L) " · ${Media.formatSpeed(st.bytesPerSec.toDouble())}" else ""
+            liveMeta.text = "${st.detail}$spd"
+        } else if (!UploadQueue.currentStats.isRunning && !DownloadTracker.currentStats.isActive && !GDriveTransferEngine.state.running) {
+            liveCard.visibility = View.GONE
+        }
+    }
+    private val gdHomeTransferListener: (GDriveTransferEngine.TransferState) -> Unit = { st ->
+        if (st.running) {
+            liveCard.visibility = View.VISIBLE
+            liveTitle.text = "${st.title} (${st.doneFiles}/${st.totalFiles})"
+            livePct.text = "${st.currentFilePct}%"
+            liveBar.progress = st.currentFilePct
+            liveMeta.text = st.detail
+        } else if (!UploadQueue.currentStats.isRunning && !DownloadTracker.currentStats.isActive && !TeraBoxClient.TransferEngine.state.active) {
+            liveCard.visibility = View.GONE
+        }
+    }
     private val recentThumbPaths = ConcurrentHashMap<Int, String>()
     private val folderPhotoFileId = ConcurrentHashMap<Long, Int>()
     private val folderPhotoPath = ConcurrentHashMap<Long, String>()
@@ -134,7 +159,7 @@ class MainActivity : AppCompatActivity() {
             }
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
-                val idx = recentItems.indexOfFirst { it.thumbFile()?.id == f.id }
+                val idx = recentDisplayed.indexOfFirst { it.thumbFile()?.id == f.id }
                 if (idx >= 0) recentAdapter.notifyItemChanged(idx)
                 if (matchedFolderChatId != 0L) {
                     val rIdx = rows.indexOfFirst { it is Row.FolderRow && it.f.chatId == matchedFolderChatId }
@@ -246,6 +271,7 @@ class MainActivity : AppCompatActivity() {
             setOnClickListener { startActivity(Intent(this@MainActivity, LocalStorageAnalyzerActivity::class.java)) }
         }
         refreshHomeSummaryCard()
+        refreshConnectedCloudsCards(forceRefresh = false)
         findViewById<View>(R.id.recentSeeAll).setOnClickListener {
             openFolder(savedChatId, getString(R.string.saved_messages), true)
         }
@@ -253,6 +279,12 @@ class MainActivity : AppCompatActivity() {
         recentAdapter = RecentAdapter()
         recentRecycler.layoutManager = GridLayoutManager(this, 3)
         recentRecycler.adapter = recentAdapter
+        buildRecentFilterChips()
+        TeraBoxClient.TransferEngine.addListener(tbHomeTransferListener)
+        GDriveTransferEngine.addListener(gdHomeTransferListener)
+        findViewById<View>(R.id.homeDriveStorageCard)?.setOnClickListener { GoogleDriveActivity.open(this) }
+        findViewById<View>(R.id.homeTeraBoxStorageCard)?.setOnClickListener { CloudBridgeHubActivity.open(this, initialTab = 1) }
+        findViewById<View>(R.id.homeConnectCloudsPill)?.setOnClickListener { CloudBridgeHubActivity.open(this, initialTab = 0) }
         if (Prefs.animations(this)) {
             recentRecycler.layoutAnimation =
                 android.view.animation.AnimationUtils.loadLayoutAnimation(this, R.anim.layout_item_enter)
@@ -380,7 +412,10 @@ class MainActivity : AppCompatActivity() {
         )
         refreshLayout.setColorSchemeColors(ThemeHelper.accentColor(this), ContextCompat.getColor(this, R.color.accent))
         refreshLayout.setProgressBackgroundColorSchemeColor(if (ThemeHelper.isLight(this)) ThemeHelper.SURFACE_LIGHT else Color.parseColor("#121C2A"))
-        refreshLayout.setOnRefreshListener { load(silent = false) }
+        refreshLayout.setOnRefreshListener {
+            load(silent = false)
+            refreshConnectedCloudsCards(forceRefresh = true)
+        }
 
         
         findViewById<View>(R.id.profileAvatarBtn)?.setOnClickListener {
@@ -571,6 +606,24 @@ class MainActivity : AppCompatActivity() {
         })
         menuFeatures.add(MenuFeature("📡", "Wi-Fi File Share", "PC & browser wireless transfer", "#0EA5E9") {
             startActivity(Intent(this, WifiShareActivity::class.java))
+        })
+        menuFeatures.add(MenuFeature("☁️", "Google Drive Bridge", "Copy/Move TG ↔ Drive & >2GB split", "#4285F4") {
+            GoogleDriveActivity.open(this)
+        })
+        menuFeatures.add(MenuFeature("🌉", "Cloud Sync Hub", "Drive + TeraBox + TG (Ad-Free)", "#38BDF8") {
+            CloudBridgeHubActivity.open(this)
+        })
+        menuFeatures.add(MenuFeature("🔀", "Dual-Pane Transfer", "Local ↔ Telegram ↔ Drive side-by-side", "#0EA5E9") {
+            DualPaneTransferActivity.open(this)
+        })
+        menuFeatures.add(MenuFeature("🧠", "Smart Media & Privacy", "Free Up, dHash, EXIF, PDF & OCR", "#10B981") {
+            SmartMediaToolsActivity.open(this)
+        })
+        menuFeatures.add(MenuFeature("📈", "Cloud Analytics", "Channel, Subfolder & Type breakdown", "#F59E0B") {
+            CloudAnalyticsActivity.open(this)
+        })
+        menuFeatures.add(MenuFeature("🛡️", "Telegram Proxy", "MTProto / SOCKS5 proxy switcher", "#8B5CF6") {
+            TelegramProxyActivity.open(this)
         })
         menuFeatures.add(MenuFeature("🌐", "Remote URL → Cloud", "Fetch direct links to Cloud", "#38BDF8") {
             StudioRemoteUrlActivity.open(this)
@@ -812,7 +865,132 @@ class MainActivity : AppCompatActivity() {
         "Cached: ${Media.formatBytes(sz)}"
     } catch (_: Exception) { "Storage & Cache" }
 
+    private fun refreshConnectedCloudsCards(forceRefresh: Boolean) {
+        val driveConnected = GoogleDriveClient.isConnected(this)
+        val tbConnected = TeraBoxClient.isConnected(this)
+
+        val driveCard = findViewById<View>(R.id.homeDriveStorageCard) ?: return
+        val tbCard = findViewById<View>(R.id.homeTeraBoxStorageCard) ?: return
+        val connectPill = findViewById<TextView>(R.id.homeConnectCloudsPill) ?: return
+
+        driveCard.visibility = if (driveConnected) View.VISIBLE else View.GONE
+        tbCard.visibility = if (tbConnected) View.VISIBLE else View.GONE
+        connectPill.visibility = if (driveConnected && tbConnected) View.GONE else View.VISIBLE
+        connectPill.text = when {
+            !driveConnected && !tbConnected -> "+ Connect Google Drive / TeraBox"
+            !driveConnected -> "+ Connect Google Drive"
+            else -> "+ Connect TeraBox (Ad-Free)"
+        }
+
+        fun paintCard(
+            used: Long,
+            total: Long,
+            accountLabel: String,
+            accountTv: TextView?,
+            pctBadge: TextView?,
+            bar: ProgressBar?,
+            usageTv: TextView?,
+            freeTv: TextView?
+        ) {
+            accountTv?.text = accountLabel
+            if (total > 0L) {
+                val pct = ((used * 100L) / total).toInt().coerceIn(0, 100)
+                val free = (total - used).coerceAtLeast(0L)
+                pctBadge?.text = "$pct%"
+                bar?.progress = pct
+                usageTv?.text = "${Media.formatBytes(used)} / ${Media.formatBytes(total)}"
+                val warnColor = when {
+                    pct >= 95 -> android.graphics.Color.parseColor("#EF4444")
+                    pct >= 85 -> android.graphics.Color.parseColor("#F59E0B")
+                    else -> android.graphics.Color.parseColor("#22C55E")
+                }
+                freeTv?.text = if (pct >= 85) "${Media.formatBytes(free)} free · Move → TG" else "${Media.formatBytes(free)} free"
+                freeTv?.setTextColor(warnColor)
+                pctBadge?.setTextColor(if (pct >= 85) warnColor else android.graphics.Color.parseColor("#38BDF8"))
+                bar?.progressTintList = android.content.res.ColorStateList.valueOf(
+                    if (pct >= 85) warnColor else android.graphics.Color.parseColor("#38BDF8")
+                )
+            } else {
+                pctBadge?.text = "LIVE"
+                bar?.progress = 0
+                usageTv?.text = "Syncing storage quota…"
+                freeTv?.text = "Tap to open"
+                freeTv?.setTextColor(android.graphics.Color.parseColor("#38BDF8"))
+            }
+        }
+
+        if (driveConnected) {
+            paintCard(
+                GoogleDriveClient.savedUsageBytes(this),
+                GoogleDriveClient.savedLimitBytes(this),
+                GoogleDriveClient.savedEmail(this).ifBlank { "Google Account" },
+                findViewById(R.id.homeDriveAccountTv),
+                findViewById(R.id.homeDrivePctBadge),
+                findViewById(R.id.homeDriveStorageBar),
+                findViewById(R.id.homeDriveStorageText),
+                findViewById(R.id.homeDriveFreeText)
+            )
+            if (forceRefresh || GoogleDriveClient.isQuotaStale(this)) {
+                Thread {
+                    val about = GoogleDriveClient.fetchAbout(this)
+                    if (about != null) {
+                        runOnUiThread {
+                            if (!isFinishing && !isDestroyed) {
+                                paintCard(
+                                    about.usageBytes,
+                                    about.limitBytes,
+                                    about.email.ifBlank { "Google Account" },
+                                    findViewById(R.id.homeDriveAccountTv),
+                                    findViewById(R.id.homeDrivePctBadge),
+                                    findViewById(R.id.homeDriveStorageBar),
+                                    findViewById(R.id.homeDriveStorageText),
+                                    findViewById(R.id.homeDriveFreeText)
+                                )
+                            }
+                        }
+                    }
+                }.start()
+            }
+        }
+
+        if (tbConnected) {
+            paintCard(
+                TeraBoxClient.savedUsedBytes(this),
+                TeraBoxClient.savedTotalBytes(this),
+                "${TeraBoxClient.savedUserName(this)} · Ad-Free",
+                findViewById(R.id.homeTeraBoxAccountTv),
+                findViewById(R.id.homeTeraBoxPctBadge),
+                findViewById(R.id.homeTeraBoxStorageBar),
+                findViewById(R.id.homeTeraBoxStorageText),
+                findViewById(R.id.homeTeraBoxFreeText)
+            )
+            if (forceRefresh || TeraBoxClient.isQuotaStale(this)) {
+                Thread {
+                    val q = TeraBoxClient.fetchQuotaAndUser(this)
+                    if (q != null) {
+                        runOnUiThread {
+                            if (!isFinishing && !isDestroyed) {
+                                paintCard(
+                                    q.usedBytes,
+                                    q.totalBytes,
+                                    "${q.displayName} · Ad-Free",
+                                    findViewById(R.id.homeTeraBoxAccountTv),
+                                    findViewById(R.id.homeTeraBoxPctBadge),
+                                    findViewById(R.id.homeTeraBoxStorageBar),
+                                    findViewById(R.id.homeTeraBoxStorageText),
+                                    findViewById(R.id.homeTeraBoxFreeText)
+                                )
+                            }
+                        }
+                    }
+                }.start()
+            }
+        }
+    }
+
     override fun onDestroy() {
+        TeraBoxClient.TransferEngine.removeListener(tbHomeTransferListener)
+        GDriveTransferEngine.removeListener(gdHomeTransferListener)
         super.onDestroy()
         miniAudioController?.detach()
         Td.removeUpdateHandler(tdUpdateHandler)
@@ -1154,8 +1332,7 @@ class MainActivity : AppCompatActivity() {
 
                     recentItems.clear()
                     recentItems.addAll(recents)
-                    recentAdapter.notifyDataSetChanged()
-                    recentEmptyText.visibility = if (recentItems.isEmpty()) View.VISIBLE else View.GONE
+                    applyRecentFilter()
 
                     if (meUser != null) {
                         val hr = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
@@ -1345,40 +1522,138 @@ class MainActivity : AppCompatActivity() {
     // Recently Saved Horizontal Carousel Adapter
     // ------------------------------------------------------------------
 
+    private fun buildRecentFilterChips() {
+        val row = findViewById<LinearLayout>(R.id.recentFilterRow) ?: return
+        row.removeAllViews()
+        val dp = resources.displayMetrics.density
+        val labels = listOf("All", "📷 Photos", "🎬 Videos", "📄 Docs", "🎵 Audio")
+        val dark = !ThemeHelper.isLight(this)
+        val activeBg = android.graphics.Color.parseColor("#2A38BDF8")
+        val idleBg = if (dark) android.graphics.Color.parseColor("#16FFFFFF") else android.graphics.Color.parseColor("#120F172A")
+        val activeTxt = android.graphics.Color.parseColor("#38BDF8")
+        val idleTxt = if (dark) android.graphics.Color.parseColor("#CBD5E1") else android.graphics.Color.parseColor("#334155")
+
+        labels.forEachIndexed { idx, label ->
+            val selected = recentFilterMode == idx
+            val tv = TextView(this).apply {
+                text = label
+                textSize = 12f
+                setTypeface(null, if (selected) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
+                setTextColor(if (selected) activeTxt else idleTxt)
+                setPadding((14 * dp).toInt(), (7 * dp).toInt(), (14 * dp).toInt(), (7 * dp).toInt())
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    cornerRadius = 18 * dp
+                    setColor(if (selected) activeBg else idleBg)
+                }
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { marginEnd = (8 * dp).toInt() }
+                setOnClickListener {
+                    if (recentFilterMode != idx) {
+                        it.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
+                        recentFilterMode = idx
+                        buildRecentFilterChips()
+                        applyRecentFilter()
+                    }
+                }
+            }
+            row.addView(tv)
+        }
+    }
+
+    private fun applyRecentFilter() {
+        recentDisplayed.clear()
+        val filtered = when (recentFilterMode) {
+            1 -> recentItems.filter { it.isPhoto || it.isImageDocument }
+            2 -> recentItems.filter { it.isVideo || it.isVideoDocument }
+            3 -> recentItems.filter { it.isDocument && !it.isImageDocument && !it.isVideoDocument }
+            4 -> recentItems.filter { it.isAudio }
+            else -> recentItems
+        }
+        recentDisplayed.addAll(filtered)
+        recentAdapter.notifyDataSetChanged()
+        recentEmptyText.visibility = if (recentDisplayed.isEmpty()) View.VISIBLE else View.GONE
+        val totalBytes = recentDisplayed.sumOf { it.sizeBytes() }
+        findViewById<TextView>(R.id.recentSummaryTv)?.text = if (recentDisplayed.isEmpty()) {
+            "No recent files in this category"
+        } else {
+            "${recentDisplayed.size} files · ${Media.formatBytes(totalBytes)}"
+        }
+    }
+
     inner class RecentAdapter : RecyclerView.Adapter<RecentAdapter.RVH>() {
         inner class RVH(v: View) : RecyclerView.ViewHolder(v) {
             val thumb: ImageView = v.findViewById(R.id.recentThumb)
+            val docEmoji: TextView = v.findViewById(R.id.recentDocEmoji)
+            val duration: TextView = v.findViewById(R.id.recentDuration)
             val play: View = v.findViewById(R.id.recentPlay)
             val ext: TextView = v.findViewById(R.id.recentExt)
+            val name: TextView = v.findViewById(R.id.recentName)
+            val meta: TextView = v.findViewById(R.id.recentMeta)
         }
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RVH =
             RVH(layoutInflater.inflate(R.layout.item_recent_thumb, parent, false))
 
-        override fun getItemCount() = recentItems.size
+        override fun getItemCount() = recentDisplayed.size
 
         override fun onBindViewHolder(holder: RVH, position: Int) {
-            val item = recentItems[position]
-            holder.play.visibility = if (item.isVideo || item.isVideoDocument) View.VISIBLE else View.GONE
+            val item = recentDisplayed[position]
+            val isVid = item.isVideo || item.isVideoDocument
+            holder.play.visibility = if (isVid) View.VISIBLE else View.GONE
             UiPolish.attachSpringPress(holder.itemView, 0.95f)
-            if (item.isDocument || item.isAudio) {
-                val e = item.fileExtension()
-                holder.ext.visibility = if (e.isNotEmpty()) View.VISIBLE else View.GONE
-                holder.ext.text = e
+
+            val dur = item.durationSec()
+            if (isVid && dur > 0) {
+                holder.duration.visibility = View.VISIBLE
+                holder.duration.text = Media.formatDuration(dur)
+            } else {
+                holder.duration.visibility = View.GONE
+            }
+
+            val extLabel = item.fileExtension().uppercase()
+            if ((item.isDocument || item.isAudio) && extLabel.isNotEmpty()) {
+                holder.ext.visibility = View.VISIBLE
+                holder.ext.text = extLabel
             } else {
                 holder.ext.visibility = View.GONE
             }
+
+            holder.name.text = item.fileName().ifBlank { if (isVid) "Video" else "Photo" }
+            val szStr = Media.formatBytes(item.sizeBytes())
+            val dtStr = Media.formatDate(item.date)
+            holder.meta.text = if (szStr.isNotBlank()) "$szStr · $dtStr" else dtStr
 
             val tf = item.thumbFile()
             val localPath = tf?.let { f ->
                 recentThumbPaths[f.id] ?: f.local?.path?.takeIf { f.local.isDownloadingCompleted && !it.isNullOrEmpty() }
             }
             if (!localPath.isNullOrEmpty()) {
-                Glide.with(this@MainActivity).load(File(localPath)).override(160, 160).centerCrop().into(holder.thumb)
+                holder.docEmoji.visibility = View.GONE
+                holder.thumb.visibility = View.VISIBLE
+                Glide.with(this@MainActivity).load(File(localPath)).override(320, 320).centerCrop().into(holder.thumb)
             } else {
                 val bmp = Td.minithumbnail(item.miniBytes())
-                if (bmp != null) holder.thumb.setImageBitmap(bmp)
-                else holder.thumb.setImageResource(R.color.thumb_placeholder)
+                if (bmp != null) {
+                    holder.docEmoji.visibility = View.GONE
+                    holder.thumb.visibility = View.VISIBLE
+                    holder.thumb.setImageBitmap(bmp)
+                } else {
+                    holder.thumb.setImageResource(R.color.thumb_placeholder)
+                    if (item.isAudio || item.isDocument) {
+                        holder.docEmoji.visibility = View.VISIBLE
+                        holder.docEmoji.text = when {
+                            item.isAudio -> "🎵"
+                            extLabel == "PDF" -> "📕"
+                            extLabel in setOf("APK", "APKS", "XAPK", "APKM") -> "🤖"
+                            item.isArchive -> "📦"
+                            else -> "📄"
+                        }
+                    } else {
+                        holder.docEmoji.visibility = View.GONE
+                    }
+                }
                 if (tf != null) {
                     Td.send(TdApi.DownloadFile().apply {
                         fileId = tf.id; priority = 6; offset = 0; limit = 0; synchronous = false
@@ -1387,8 +1662,8 @@ class MainActivity : AppCompatActivity() {
             }
 
             holder.itemView.setOnClickListener {
-                val ids = recentItems.map { it.messageId }.toLongArray()
-                val cids = recentItems.map { if (it.chatId != 0L) it.chatId else savedChatId }.toLongArray()
+                val ids = recentDisplayed.map { it.messageId }.toLongArray()
+                val cids = recentDisplayed.map { if (it.chatId != 0L) it.chatId else savedChatId }.toLongArray()
                 val targetCid = if (item.chatId != 0L) item.chatId else savedChatId
                 startActivity(Intent(this@MainActivity, ViewerActivity::class.java).apply {
                     putExtra("chatId", targetCid)
@@ -1640,6 +1915,8 @@ class MainActivity : AppCompatActivity() {
                 PremiumSheet.OptionItem("Move Up", "Shift folder earlier in grid", "⬆️"),
                 PremiumSheet.OptionItem("Move Down", "Shift folder later in grid", "⬇️"),
                 PremiumSheet.OptionItem(getString(R.string.upload_to_folder), "Add files directly here", "📤"),
+                PremiumSheet.OptionItem("Copy / Move to Google Drive", "Export whole folder & subfolders to Drive", "☁️"),
+                PremiumSheet.OptionItem("Pin Shortcut to Home Screen", "1-tap direct shortcut on phone launcher", "📲"),
                 PremiumSheet.OptionItem(
                     getString(if (isLocked) R.string.vault_unlock_action else R.string.vault_lock_action),
                     "Protect with device PIN / fingerprint",
@@ -1680,6 +1957,29 @@ class MainActivity : AppCompatActivity() {
                     4 -> if (Prefs.moveFolder(this@MainActivity, f.chatId, 1)) load(silent = true)
                     5 -> pickFiles(f.chatId)
                     6 -> {
+                        if (!GoogleDriveClient.isConnected(this@MainActivity)) {
+                            GoogleDriveSetupActivity.open(this@MainActivity)
+                        } else {
+                            PremiumSheet.showOptions(
+                                this@MainActivity,
+                                "${f.title} → Google Drive",
+                                "Preserves subfolders & auto-merges split files",
+                                "☁️",
+                                listOf(
+                                    PremiumSheet.OptionItem("Copy Folder to Google Drive", "Keeps files in Telegram", "📥"),
+                                    PremiumSheet.OptionItem("Move Folder to Google Drive", "Deletes from Telegram after upload", "📦", isDanger = true)
+                                )
+                            ) { mIdx ->
+                                GDriveTransferEngine.startTelegramToDrive(
+                                    this@MainActivity, f.chatId, f.title,
+                                    driveParentId = "root", moveMode = (mIdx == 1)
+                                )
+                                GoogleDriveActivity.open(this@MainActivity)
+                            }
+                        }
+                    }
+                    7 -> FolderShortcutHelper.pinFolderShortcut(this@MainActivity, f)
+                    8 -> {
                         val nowLocked = Prefs.toggleFolderLock(this@MainActivity, f.chatId)
                         PremiumToast.make(
                             this@MainActivity,
@@ -1688,12 +1988,12 @@ class MainActivity : AppCompatActivity() {
                         ).show()
                         adapter.notifyDataSetChanged()
                     }
-                    7 -> {
+                    9 -> {
                         Prefs.removeFolder(this@MainActivity, f.chatId)
                         PremiumToast.make(this@MainActivity, R.string.folder_removed, Toast.LENGTH_SHORT).show()
                         load(silent = true)
                     }
-                    8 -> deleteCloudFolder(f)
+                    10 -> deleteCloudFolder(f)
                 }
             }
         }

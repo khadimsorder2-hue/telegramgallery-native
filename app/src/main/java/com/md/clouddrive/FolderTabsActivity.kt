@@ -49,6 +49,7 @@ class FolderTabsActivity : AppCompatActivity() {
         data class DateHeader(val label: String, val dayKey: String, val count: Int) : GalleryRow()
         data class AlbumHeader(val albumId: Long, val count: Int, val dateLabel: String) : GalleryRow()
         data class MediaCell(val item: Media.Item, val albumIndex: Int = 0, val albumTotal: Int = 0) : GalleryRow()
+        data class SubfolderCell(val subPath: String, val name: String, val fileCount: Int, val totalBytes: Long, val hasChildren: Boolean) : GalleryRow()
     }
 
     private var chatId = 0L
@@ -119,6 +120,8 @@ class FolderTabsActivity : AppCompatActivity() {
     private lateinit var loadingView: View
     private lateinit var emptyView: TextView
     private lateinit var emptyContainer: View
+    private var subfolderBreadcrumbScroll: android.widget.HorizontalScrollView? = null
+    private var subfolderBreadcrumbRow: LinearLayout? = null
     private lateinit var folderSub: TextView
     private lateinit var searchBar: View
     private lateinit var searchInput: EditText
@@ -174,6 +177,16 @@ class FolderTabsActivity : AppCompatActivity() {
         loadingView = findViewById(R.id.loadingView)
         emptyView = findViewById(R.id.emptyView)
         emptyContainer = findViewById(R.id.emptyContainer)
+        subfolderBreadcrumbScroll = findViewById(R.id.subfolderBreadcrumbScroll)
+        subfolderBreadcrumbRow = findViewById(R.id.subfolderBreadcrumbRow)
+        findViewById<View>(R.id.emptyUploadBtn)?.setOnClickListener {
+            it.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
+            pickFiles()
+        }
+        findViewById<View>(R.id.emptyNewSubBtn)?.setOnClickListener {
+            it.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
+            promptCreateSubfolder()
+        }
         searchBar = findViewById(R.id.searchBar)
         searchInput = findViewById(R.id.searchInput)
         activeDateFilterBar = findViewById(R.id.activeDateFilterBar)
@@ -188,6 +201,13 @@ class FolderTabsActivity : AppCompatActivity() {
             if (selectionMode) exitSelection() else finish()
         }
         findViewById<ImageButton>(R.id.uploadHereBtn).setOnClickListener { pickFiles() }
+        findViewById<ImageButton>(R.id.columnsBtn)?.setImageResource(
+            when (currentCols) {
+                2 -> R.drawable.ic_grid_2
+                3 -> R.drawable.ic_grid_3
+                else -> R.drawable.ic_grid_4
+            }
+        )
         findViewById<ImageButton>(R.id.columnsBtn).setOnClickListener {
             val next = if (currentCols >= 5) 2 else currentCols + 1
             applyGridColumns(next)
@@ -417,6 +437,13 @@ class FolderTabsActivity : AppCompatActivity() {
         Prefs.setGrid(this, clamped)
         lm = buildLayoutManager(clamped)
         recycler.layoutManager = lm
+        findViewById<ImageButton>(R.id.columnsBtn)?.setImageResource(
+            when (currentCols) {
+                2 -> R.drawable.ic_grid_2
+                3 -> R.drawable.ic_grid_3
+                else -> R.drawable.ic_grid_4
+            }
+        )
         adapter.notifyDataSetChanged()
         recycler.scrollToPosition(firstVisible)
         if (Prefs.haptics(this)) {
@@ -483,12 +510,26 @@ class FolderTabsActivity : AppCompatActivity() {
                 resetAndLoad()
             }
         }
-        // 6. Virtual Sub-Folder chips (v15.0)
+        // 6. Nested Cloud Sub-Folders (v35.6): [dir:/Parent/Child] auto-discovered from Telegram captions!
         if (!globalSearchMode && !trashMode) {
-            val subs = Prefs.subFolders(this, chatId)
-            for (sub in subs) {
-                val chip = addChip("📁 $sub", activeSubFolder.equals(sub, ignoreCase = true)) {
-                    activeSubFolder = if (activeSubFolder.equals(sub, ignoreCase = true)) null else sub
+            val allSubs = CloudSubfolderHelper.discoverAllSubfolders(this, chatId, rawItems)
+            if (!activeSubFolder.isNullOrBlank()) {
+                val parent = CloudSubfolderHelper.parentPath(activeSubFolder)
+                val upLabel = if (parent == null) "⬅️ Root" else "⬅️ ${CloudSubfolderHelper.leafName(parent)}"
+                addChip(upLabel, false) {
+                    activeSubFolder = parent
+                    buildChips()
+                    rebuildDisplay()
+                }
+                addChip("📂 /$activeSubFolder", true) {
+                    // Stay here; tap Back chip to go up
+                }
+            }
+            val childSubs = CloudSubfolderHelper.directChildren(allSubs, activeSubFolder)
+            for (subPath in childSubs) {
+                val leaf = CloudSubfolderHelper.leafName(subPath)
+                val chip = addChip("📁 $leaf", false) {
+                    activeSubFolder = subPath
                     favoritesMode = false; offlineMode = false; largeFilesMode = false; currentTab = null
                     buildChips()
                     rebuildDisplay()
@@ -496,33 +537,38 @@ class FolderTabsActivity : AppCompatActivity() {
                 chip.setOnLongClickListener {
                     PremiumSheet.showConfirm(
                         this,
-                        "Remove Sub-Folder \"$sub\"?",
-                        "Files stay safe in Telegram. Only the virtual sub-folder filter chip will be removed.",
+                        "Remove Subfolder \"$subPath\"?",
+                        "Files stay safe in Telegram. Only the saved subfolder entry will be removed.",
                         "📁",
                         "Remove",
                         isDanger = true
                     ) {
-                        Prefs.removeSubFolder(this, chatId, sub)
-                        if (activeSubFolder.equals(sub, ignoreCase = true)) activeSubFolder = null
+                        Prefs.removeSubFolder(this, chatId, subPath)
+                        if (activeSubFolder.equals(subPath, ignoreCase = true)) activeSubFolder = CloudSubfolderHelper.parentPath(subPath)
                         buildChips()
                         rebuildDisplay()
                     }
                     true
                 }
             }
-            addChip("+ Sub-Folder", false) {
+            val addLabel = if (activeSubFolder.isNullOrBlank()) "+ Subfolder" else "+ Inside ${CloudSubfolderHelper.leafName(activeSubFolder!!)}"
+            addChip(addLabel, false) {
+                val hintParent = activeSubFolder?.let { "Inside /$it • " } ?: ""
                 PremiumSheet.showInput(
                     this,
-                    "New Virtual Sub-Folder",
-                    "Filters files whose caption or name contains #Sub_<Name> or <Name>.",
-                    "e.g. Receipts, Trips, Notes",
+                    "New Cloud Subfolder",
+                    "${hintParent}Creates a nested virtual subfolder synced via Telegram caption [dir:/...].",
+                    "e.g. Trips or 2027/CoxsBazar",
                     "",
                     getString(R.string.create)
                 ) { nm ->
-                    Prefs.addSubFolder(this, chatId, nm)
-                    activeSubFolder = nm
-                    buildChips()
-                    rebuildDisplay()
+                    val fullPath = CloudSubfolderHelper.childPath(activeSubFolder, nm)
+                    if (fullPath.isNotEmpty()) {
+                        Prefs.addSubFolder(this, chatId, fullPath)
+                        activeSubFolder = fullPath
+                        buildChips()
+                        rebuildDisplay()
+                    }
                 }
             }
         }
@@ -709,6 +755,9 @@ class FolderTabsActivity : AppCompatActivity() {
                     refreshLayout.isRefreshing = false
                     loadingView.visibility = View.GONE
                     rawItems.addAll(collected)
+                    buildChips()
+                    val snap = ArrayList(rawItems)
+                    Thread { CloudIndexCache.saveChannelItems(this@FolderTabsActivity, if (isSaved) 0L else chatId, snap) }.start()
                     rebuildDisplay()
                 }
                 return@Thread
@@ -815,13 +864,7 @@ class FolderTabsActivity : AppCompatActivity() {
             val largeOk = !largeFilesMode || item.sizeBytes() >= 50L * 1024L * 1024L
             val dayOk = selectedDayKey == null || item.dayKey() == selectedDayKey
             val tagOk = activeTagFilter.isNullOrBlank() || item.caption.contains(activeTagFilter!!, ignoreCase = true)
-            val subOk = activeSubFolder == null || run {
-                val sf = activeSubFolder!!.lowercase()
-                val tag = "#sub_${sf.replace(" ", "_")}"
-                item.caption.lowercase().contains(tag) ||
-                    item.caption.lowercase().contains(sf) ||
-                    item.fileName().lowercase().contains(sf)
-            }
+            val subOk = CloudSubfolderHelper.matchesFolder(item, activeSubFolder, includeDescendants = true)
             val qOk = q.isEmpty() ||
                 item.fileName().lowercase().contains(q) ||
                 item.caption.lowercase().contains(q) ||
@@ -878,6 +921,26 @@ class FolderTabsActivity : AppCompatActivity() {
         val displayList = collapseAlbums(list)
 
         displayRows.clear()
+        // Visual 3-column Subfolder Cards (v36.0) shown above files when browsing normally
+        if (!globalSearchMode && !trashMode && !favoritesMode && !offlineMode && !largeFilesMode &&
+            currentTab == null && searchQuery.isEmpty() && selectedDayKey == null && activeTagFilter.isNullOrBlank()) {
+            val allSubs = CloudSubfolderHelper.discoverAllSubfolders(this, chatId, rawItems)
+            val directKids = CloudSubfolderHelper.directChildren(allSubs, activeSubFolder)
+            for (subPath in directKids) {
+                val (cnt, bytes) = CloudSubfolderHelper.statsForSubfolder(rawItems, subPath)
+                val hasKids = CloudSubfolderHelper.directChildren(allSubs, subPath).isNotEmpty()
+                displayRows.add(
+                    GalleryRow.SubfolderCell(
+                        subPath = subPath,
+                        name = CloudSubfolderHelper.leafName(subPath),
+                        fileCount = cnt,
+                        totalBytes = bytes,
+                        hasChildren = hasKids
+                    )
+                )
+            }
+        }
+        renderSubfolderBreadcrumb()
         // Telegram-style gallery: same-day uploads sit together under one date
         // header, in any sort order (headers appear where the day changes, so the
         // active sort is never re-ordered). Toggle lives in Settings > Gallery
@@ -903,7 +966,11 @@ class FolderTabsActivity : AppCompatActivity() {
         }
 
         adapter.notifyDataSetChanged()
-        folderSub.text = getString(R.string.items_count, filteredMediaList.size)
+        folderSub.text = if (!activeSubFolder.isNullOrBlank()) {
+            "📂 /$activeSubFolder · " + getString(R.string.items_count, filteredMediaList.size)
+        } else {
+            getString(R.string.items_count, filteredMediaList.size)
+        }
         renderMemoriesStrip()
         renderSmartTagChips()
 
@@ -927,9 +994,13 @@ class FolderTabsActivity : AppCompatActivity() {
         emptyView.visibility = if (showEmpty) View.VISIBLE else View.GONE
         emptyView.text = if (searchQuery.isNotEmpty() || selectedDayKey != null || favoritesMode) {
             getString(R.string.empty_search)
+        } else if (!activeSubFolder.isNullOrBlank()) {
+            "Subfolder /$activeSubFolder is empty"
         } else {
             getString(R.string.empty_folder)
         }
+        findViewById<View>(R.id.emptyActionRow)?.visibility =
+            if (!globalSearchMode && !trashMode && searchQuery.isEmpty()) View.VISIBLE else View.GONE
     }
 
     // ------------------------------------------------------------------
@@ -995,7 +1066,8 @@ class FolderTabsActivity : AppCompatActivity() {
             val uris = data?.clipData?.let { cd -> (0 until cd.itemCount).map { cd.getItemAt(it).uri } }
                 ?: listOfNotNull(data?.data)
             if (uris.isNotEmpty()) {
-                UploadActivity.start(this, ArrayList(uris), if (isSaved) 0L else chatId)
+                val subTag = CloudSubfolderHelper.buildDirTag(activeSubFolder)
+                UploadActivity.start(this, ArrayList(uris), if (isSaved) 0L else chatId, defaultCaption = subTag)
             }
         }
     }
@@ -1034,13 +1106,72 @@ class FolderTabsActivity : AppCompatActivity() {
         val modeOpts = listOf(
             PremiumSheet.OptionItem("Send to Telegram User", "Search by phone number or @username", "✈️"),
             PremiumSheet.OptionItem(getString(R.string.forward_to_folder), "Keep originals in current folder", "📤"),
-            PremiumSheet.OptionItem(getString(R.string.move_to_folder), "Move & delete from current folder", "📦")
+            PremiumSheet.OptionItem(getString(R.string.move_to_folder), "Move & delete from current folder", "📦"),
+            PremiumSheet.OptionItem("Move to Subfolder (Instant)", "0-byte caption move inside this channel", "📂"),
+            PremiumSheet.OptionItem("Copy / Move to Google Drive", "Transfer selected files to Google Drive", "☁️")
         )
         PremiumSheet.showOptions(this, "Send, Copy or Move", "${targets.size} selected item(s)", "📁", modeOpts) { modeIdx ->
             if (modeIdx == 0) {
                 val targetIds = targets.map { it.messageId }.toLongArray()
                 exitSelection()
                 TelegramUserSendHelper.promptAndSend(this, chatId, targetIds, "${targetIds.size} file(s)")
+                return@showOptions
+            }
+            if (modeIdx == 3) {
+                val allSubs = CloudSubfolderHelper.discoverAllSubfolders(this, chatId, rawItems)
+                val subOpts = mutableListOf(
+                    PremiumSheet.OptionItem("Root (Main Channel)", "Remove from subfolder", "🏠"),
+                    PremiumSheet.OptionItem("＋ Create New Subfolder", "e.g. Trips/2027", "➕")
+                )
+                allSubs.forEach { sp -> subOpts.add(PremiumSheet.OptionItem("/$sp", "Move ${targets.size} file(s) here", "📁")) }
+                PremiumSheet.showOptions(this, "Move to Subfolder", "${targets.size} selected item(s)", "📂", subOpts) { sIdx ->
+                    val doMove: (String?) -> Unit = { destPath ->
+                        exitSelection()
+                        CloudSubfolderHelper.moveMessagesToSubfolder(this, chatId, targets, destPath) { okCnt, updatedCaps ->
+                            for (i in rawItems.indices) {
+                                val nc = updatedCaps[rawItems[i].messageId]
+                                if (nc != null) rawItems[i] = rawItems[i].copy(caption = nc)
+                            }
+                            buildChips()
+                            rebuildDisplay()
+                            val label = destPath?.let { "/$it" } ?: "Root"
+                            PremiumToast.make(this, "Moved $okCnt item(s) to $label", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                    when (sIdx) {
+                        0 -> doMove(null)
+                        1 -> PremiumSheet.showInput(
+                            this, "New Subfolder Path",
+                            "Use / for nested folders (e.g. Trips/2027)",
+                            "Subfolder name", activeSubFolder ?: "", "Move Here"
+                        ) { nm ->
+                            val clean = CloudSubfolderHelper.normalizePath(nm)
+                            if (clean.isNotEmpty()) doMove(clean)
+                        }
+                        else -> doMove(allSubs[sIdx - 2])
+                    }
+                }
+                return@showOptions
+            }
+            if (modeIdx == 4) {
+                if (!GoogleDriveClient.isConnected(this)) {
+                    GoogleDriveSetupActivity.open(this)
+                    return@showOptions
+                }
+                PremiumSheet.showOptions(
+                    this, "Telegram → Google Drive", "${targets.size} selected item(s)", "☁️",
+                    listOf(
+                        PremiumSheet.OptionItem("Copy to Google Drive", "Keeps files in Telegram", "📥"),
+                        PremiumSheet.OptionItem("Move to Google Drive", "Deletes from Telegram after upload", "📦", isDanger = true)
+                    )
+                ) { gIdx ->
+                    exitSelection()
+                    GDriveTransferEngine.startTelegramToDrive(
+                        this, chatId, folderTitle, driveParentId = "root",
+                        moveMode = (gIdx == 1), specificItems = targets
+                    )
+                    GoogleDriveActivity.open(this)
+                }
                 return@showOptions
             }
             val isMove = modeIdx == 2
@@ -1447,6 +1578,14 @@ class FolderTabsActivity : AppCompatActivity() {
         private val TYPE_HEADER = 0
         private val TYPE_CELL = 1
         private val TYPE_ALBUM_HEADER = 2
+        private val TYPE_SUBFOLDER = 3
+
+        inner class SubfolderVH(v: View) : RecyclerView.ViewHolder(v) {
+            val icon: TextView = v.findViewById(R.id.subCardIcon)
+            val name: TextView = v.findViewById(R.id.subCardName)
+            val meta: TextView = v.findViewById(R.id.subCardMeta)
+            val more: TextView = v.findViewById(R.id.subCardMore)
+        }
 
         inner class HeaderVH(v: View) : RecyclerView.ViewHolder(v) {
             val title: TextView = v.findViewById(R.id.dateHeaderTitle)
@@ -1490,6 +1629,7 @@ class FolderTabsActivity : AppCompatActivity() {
         override fun getItemViewType(position: Int) = when (displayRows[position]) {
             is GalleryRow.DateHeader -> TYPE_HEADER
             is GalleryRow.AlbumHeader -> TYPE_ALBUM_HEADER
+            is GalleryRow.SubfolderCell -> TYPE_SUBFOLDER
             is GalleryRow.MediaCell -> TYPE_CELL
         }
 
@@ -1497,6 +1637,7 @@ class FolderTabsActivity : AppCompatActivity() {
             return when (viewType) {
                 TYPE_HEADER -> HeaderVH(layoutInflater.inflate(R.layout.item_date_header, parent, false))
                 TYPE_ALBUM_HEADER -> AlbumHeaderVH(layoutInflater.inflate(R.layout.item_album_header, parent, false))
+                TYPE_SUBFOLDER -> SubfolderVH(layoutInflater.inflate(R.layout.item_subfolder_card, parent, false))
                 else -> CellVH(layoutInflater.inflate(R.layout.item_media, parent, false))
             }
         }
@@ -1505,6 +1646,27 @@ class FolderTabsActivity : AppCompatActivity() {
 
         override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
             when (val row = displayRows[position]) {
+                is GalleryRow.SubfolderCell -> {
+                    val h = holder as SubfolderVH
+                    h.icon.text = if (row.hasChildren) "🗂️" else "📂"
+                    h.name.text = row.name
+                    h.meta.text = if (row.fileCount == 0) "Empty" else "${row.fileCount} · ${Media.formatBytes(row.totalBytes)}"
+                    h.itemView.setOnClickListener {
+                        it.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
+                        activeSubFolder = row.subPath
+                        buildTabs()
+                        rebuildDisplay()
+                    }
+                    h.itemView.setOnLongClickListener {
+                        it.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+                        showSubfolderActions(row)
+                        true
+                    }
+                    h.more.setOnClickListener {
+                        it.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
+                        showSubfolderActions(row)
+                    }
+                }
                 is GalleryRow.DateHeader -> {
                     val h = holder as HeaderVH
                     h.title.text = row.label
@@ -1741,6 +1903,152 @@ class FolderTabsActivity : AppCompatActivity() {
     }
 
     @Deprecated("Deprecated in Java")
+    private fun renderSubfolderBreadcrumb() {
+        val scroll = subfolderBreadcrumbScroll ?: return
+        val row = subfolderBreadcrumbRow ?: return
+        if (globalSearchMode || trashMode) {
+            scroll.visibility = View.GONE
+            return
+        }
+        val active = activeSubFolder
+        if (active.isNullOrBlank()) {
+            scroll.visibility = View.GONE
+            return
+        }
+        scroll.visibility = View.VISIBLE
+        row.removeAllViews()
+        val dp = resources.displayMetrics.density
+        val dark = !ThemeHelper.isLight(this)
+        val primaryCol = if (dark) android.graphics.Color.WHITE else android.graphics.Color.parseColor("#0F172A")
+        val mutedCol = if (dark) android.graphics.Color.parseColor("#94A3B8") else android.graphics.Color.parseColor("#64748B")
+        val accentCol = android.graphics.Color.parseColor("#38BDF8")
+
+        fun addCrumb(label: String, isLast: Boolean, onTap: () -> Unit) {
+            val tv = TextView(this).apply {
+                text = label
+                textSize = 12.5f
+                setTypeface(null, if (isLast) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
+                setTextColor(if (isLast) accentCol else primaryCol)
+                setPadding((10 * dp).toInt(), (5 * dp).toInt(), (10 * dp).toInt(), (5 * dp).toInt())
+                setBackgroundResource(R.drawable.bg_subfolder_card)
+                setOnClickListener {
+                    it.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
+                    onTap()
+                }
+            }
+            row.addView(tv)
+        }
+
+        fun addSep() {
+            val sep = TextView(this).apply {
+                text = " › "
+                textSize = 13f
+                setTextColor(mutedCol)
+            }
+            row.addView(sep)
+        }
+
+        addCrumb("🏠 ${title_.ifBlank { "Root" }}", false) {
+            activeSubFolder = null
+            buildTabs()
+            rebuildDisplay()
+        }
+        val parts = CloudSubfolderHelper.normalizePath(active).split('/').filter { it.isNotEmpty() }
+        var acc = ""
+        parts.forEachIndexed { idx, part ->
+            addSep()
+            acc = if (acc.isEmpty()) part else "$acc/$part"
+            val targetPath = acc
+            addCrumb(part, idx == parts.lastIndex) {
+                if (activeSubFolder != targetPath) {
+                    activeSubFolder = targetPath
+                    buildTabs()
+                    rebuildDisplay()
+                }
+            }
+        }
+        addSep()
+        addCrumb("+ Folder", false) { promptCreateSubfolder() }
+        scroll.post { scroll.fullScroll(View.FOCUS_RIGHT) }
+    }
+
+    private fun promptCreateSubfolder(parentOverride: String? = activeSubFolder) {
+        val hintParent = parentOverride?.let { "Inside /$it • " } ?: ""
+        PremiumSheet.showInput(
+            this,
+            "New Subfolder",
+            "${hintParent}Supports nested paths like Trips/2027",
+            "Subfolder name",
+            "",
+            "Create"
+        ) { name ->
+            val fullPath = CloudSubfolderHelper.childPath(parentOverride, name)
+            if (fullPath.isNotEmpty()) {
+                Prefs.addSubFolder(this, chatId, fullPath)
+                activeSubFolder = fullPath
+                buildTabs()
+                rebuildDisplay()
+                PremiumToast.make(this, "Created /$fullPath", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    private fun showSubfolderActions(cell: GalleryRow.SubfolderCell) {
+        val opts = listOf(
+            PremiumSheet.OptionItem("Upload to /${cell.name}", "Pick files to upload directly inside this subfolder", "📤"),
+            PremiumSheet.OptionItem("Rename Subfolder (0-byte)", "Instantly updates all file paths inside without re-uploading", "✏️"),
+            PremiumSheet.OptionItem("Create Nested Subfolder", "Add a child folder inside /${cell.name}", "📁"),
+            PremiumSheet.OptionItem("Remove Subfolder Grouping", "Removes folder tag from list (files stay safe in channel)", "🗑️")
+        )
+        PremiumSheet.showOptions(
+            this,
+            "📂 /${cell.subPath}",
+            "${cell.fileCount} files · ${Media.formatBytes(cell.totalBytes)}",
+            "📂",
+            opts
+        ) { idx ->
+            when (idx) {
+                0 -> {
+                    activeSubFolder = cell.subPath
+                    buildTabs()
+                    rebuildDisplay()
+                    pickFiles()
+                }
+                1 -> {
+                    PremiumSheet.showInput(
+                        this,
+                        "Rename Subfolder",
+                        "0-byte instant rename for /${cell.subPath}",
+                        "New folder name",
+                        cell.name,
+                        "Rename"
+                    ) { newName ->
+                        PremiumToast.make(this, "Renaming subfolder…", Toast.LENGTH_SHORT).show()
+                        CloudSubfolderHelper.renameSubfolder(this, chatId, cell.subPath, newName, rawItems) { cnt, newPath ->
+                            runOnUiThread {
+                                if (activeSubFolder.equals(cell.subPath, ignoreCase = true)) {
+                                    activeSubFolder = newPath
+                                }
+                                PremiumToast.make(this, "Renamed to /$newPath ($cnt files updated)", Toast.LENGTH_SHORT).show()
+                                resetAndLoad()
+                            }
+                        }
+                    }
+                }
+                2 -> promptCreateSubfolder(cell.subPath)
+                3 -> {
+                    Prefs.removeSubFolder(this, chatId, cell.subPath)
+                    if (activeSubFolder.equals(cell.subPath, ignoreCase = true)) {
+                        activeSubFolder = CloudSubfolderHelper.parentPath(cell.subPath)
+                    }
+                    buildTabs()
+                    rebuildDisplay()
+                    PremiumToast.make(this, "Removed /${cell.name} from subfolder list", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
+
     override fun onBackPressed() {
         if (selectionMode) {
             exitSelection()
@@ -1749,6 +2057,10 @@ class FolderTabsActivity : AppCompatActivity() {
             rebuildDisplay()
         } else if (searchBar.visibility == View.VISIBLE) {
             toggleSearch()
+        } else if (!activeSubFolder.isNullOrBlank()) {
+            activeSubFolder = CloudSubfolderHelper.parentPath(activeSubFolder)
+            buildTabs()
+            rebuildDisplay()
         } else {
             @Suppress("DEPRECATION")
             super.onBackPressed()

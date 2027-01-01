@@ -170,6 +170,26 @@ object CloudFolderPicker {
         dupRow.setOnClickListener { dupSwitch.toggle() }
         root.addView(dupRow)
 
+        // Optional Nested Subfolder input inside chosen Telegram channel (v35.6)
+        var targetSubfolderPath = ""
+        val subInput = EditText(activity).apply {
+            hint = "Subfolder (optional, e.g. Trips/2027)"
+            setTextColor(primaryTxtColor)
+            setHintTextColor(secondaryTxtColor)
+            textSize = 13f
+            isSingleLine = true
+            setPadding((14 * dp).toInt(), (10 * dp).toInt(), (14 * dp).toInt(), (10 * dp).toInt())
+            background = GradientDrawable().apply {
+                setColor(tonalBgColor)
+                cornerRadius = 14 * dp
+            }
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = (12 * dp).toInt() }
+        }
+        root.addView(subInput)
+
         // Scrollable Folder List
         val scroll = ScrollView(activity).apply {
             layoutParams = LinearLayout.LayoutParams(
@@ -202,13 +222,19 @@ object CloudFolderPicker {
                 ).show()
                 return
             }
+            targetSubfolderPath = CloudSubfolderHelper.normalizePath(subInput.text.toString())
+            val dirTag = CloudSubfolderHelper.buildDirTag(targetSubfolderPath)
+            if (targetSubfolderPath.isNotEmpty()) {
+                Prefs.addSubFolder(activity, chatId, targetSubfolderPath)
+            }
             for (f in toUpload) {
                 UploadQueue.enqueueLocalFile(
                     ctx = activity,
                     file = f,
                     chatId = chatId,
                     asDocument = asDocument,
-                    destFolderName = folderTitle
+                    caption = dirTag,
+                    destFolderName = if (targetSubfolderPath.isNotEmpty()) "$folderTitle/$targetSubfolderPath" else folderTitle
                 )
             }
             UploadQueue.runAll(activity, isSync = false)
