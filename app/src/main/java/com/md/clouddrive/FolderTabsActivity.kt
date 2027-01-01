@@ -387,6 +387,7 @@ class FolderTabsActivity : AppCompatActivity() {
                 is GalleryRow.DateHeader -> row.label
                 is GalleryRow.AlbumHeader -> row.dateLabel
                 is GalleryRow.MediaCell -> Media.formatDate(row.item.date)
+                is GalleryRow.SubfolderCell -> row.name
             }
         }
 
@@ -1167,7 +1168,7 @@ class FolderTabsActivity : AppCompatActivity() {
                 ) { gIdx ->
                     exitSelection()
                     GDriveTransferEngine.startTelegramToDrive(
-                        this, chatId, folderTitle, driveParentId = "root",
+                        this, chatId, title_, driveParentId = "root",
                         moveMode = (gIdx == 1), specificItems = targets
                     )
                     GoogleDriveActivity.open(this)
@@ -1654,7 +1655,7 @@ class FolderTabsActivity : AppCompatActivity() {
                     h.itemView.setOnClickListener {
                         it.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
                         activeSubFolder = row.subPath
-                        buildTabs()
+                        buildChips()
                         rebuildDisplay()
                     }
                     h.itemView.setOnLongClickListener {
@@ -1950,7 +1951,7 @@ class FolderTabsActivity : AppCompatActivity() {
 
         addCrumb("🏠 ${title_.ifBlank { "Root" }}", false) {
             activeSubFolder = null
-            buildTabs()
+            buildChips()
             rebuildDisplay()
         }
         val parts = CloudSubfolderHelper.normalizePath(active).split('/').filter { it.isNotEmpty() }
@@ -1962,7 +1963,7 @@ class FolderTabsActivity : AppCompatActivity() {
             addCrumb(part, idx == parts.lastIndex) {
                 if (activeSubFolder != targetPath) {
                     activeSubFolder = targetPath
-                    buildTabs()
+                    buildChips()
                     rebuildDisplay()
                 }
             }
@@ -1986,7 +1987,7 @@ class FolderTabsActivity : AppCompatActivity() {
             if (fullPath.isNotEmpty()) {
                 Prefs.addSubFolder(this, chatId, fullPath)
                 activeSubFolder = fullPath
-                buildTabs()
+                buildChips()
                 rebuildDisplay()
                 PremiumToast.make(this, "Created /$fullPath", Toast.LENGTH_SHORT).show()
             }
@@ -2010,7 +2011,7 @@ class FolderTabsActivity : AppCompatActivity() {
             when (idx) {
                 0 -> {
                     activeSubFolder = cell.subPath
-                    buildTabs()
+                    buildChips()
                     rebuildDisplay()
                     pickFiles()
                 }
@@ -2041,7 +2042,7 @@ class FolderTabsActivity : AppCompatActivity() {
                     if (activeSubFolder.equals(cell.subPath, ignoreCase = true)) {
                         activeSubFolder = CloudSubfolderHelper.parentPath(cell.subPath)
                     }
-                    buildTabs()
+                    buildChips()
                     rebuildDisplay()
                     PremiumToast.make(this, "Removed /${cell.name} from subfolder list", Toast.LENGTH_SHORT).show()
                 }
@@ -2059,7 +2060,7 @@ class FolderTabsActivity : AppCompatActivity() {
             toggleSearch()
         } else if (!activeSubFolder.isNullOrBlank()) {
             activeSubFolder = CloudSubfolderHelper.parentPath(activeSubFolder)
-            buildTabs()
+            buildChips()
             rebuildDisplay()
         } else {
             @Suppress("DEPRECATION")

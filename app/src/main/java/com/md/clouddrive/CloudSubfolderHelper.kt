@@ -280,7 +280,7 @@ object CloudSubfolderHelper {
                 this.messageId = item.messageId
                 this.caption = TdApi.FormattedText().apply { text = newCap }
             }
-            TdClientManager.send(req) { res ->
+            Td.send(req) { res ->
                 if (res !is TdApi.Error) updated++
                 remaining--
                 if (remaining <= 0) onDone(updated, normNew)

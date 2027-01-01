@@ -356,13 +356,14 @@ object SplitApkInstaller {
             }
             val sessionId = installer.createSession(params)
             session = installer.openSession(sessionId)
+            val ses = session!!
 
             val total = meta.totalBytes.coerceAtLeast(1L)
             var written = 0L
             val buf = ByteArray(64 * 1024)
 
             if (!isSplitBundle(file.name) && file.name.lowercase(Locale.US).endsWith(".apk")) {
-                session.openWrite("base.apk", 0, file.length()).use { out ->
+                ses.openWrite("base.apk", 0, file.length()).use { out ->
                     FileInputStream(file).use { inp ->
                         while (true) {
                             val r = inp.read(buf)
@@ -373,7 +374,7 @@ object SplitApkInstaller {
                             onProgress(pct, "Staging base.apk ($pct%)…")
                         }
                     }
-                    session.fsync(out)
+                    ses.fsync(out)
                 }
             } else {
                 ZipFile(file).use { zf ->
@@ -382,7 +383,7 @@ object SplitApkInstaller {
                     entries.forEachIndexed { idx, entry ->
                         val safeName = "split_${idx}_" + entry.name.substringAfterLast('/').replace(Regex("[^A-Za-z0-9._-]"), "_")
                         val entryLen = if (entry.size > 0L) entry.size else -1L
-                        session.openWrite(safeName, 0, entryLen).use { out ->
+                        ses.openWrite(safeName, 0, entryLen).use { out ->
                             zf.getInputStream(entry).use { inp ->
                                 while (true) {
                                     val r = inp.read(buf)
@@ -393,7 +394,7 @@ object SplitApkInstaller {
                                     onProgress(pct, "Staging ${idx + 1}/${entries.size}: ${entry.name.substringAfterLast('/')} ($pct%)…")
                                 }
                             }
-                            session.fsync(out)
+                            ses.fsync(out)
                         }
                     }
                 }

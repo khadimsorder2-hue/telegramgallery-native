@@ -152,14 +152,15 @@ object GoogleDriveClient {
         Thread {
             var server: ServerSocket? = null
             try {
-                server = try {
+                val srv = try {
                     ServerSocket(42813, 1, InetAddress.getByName("127.0.0.1"))
                 } catch (_: Exception) {
                     ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))
                 }
-                server.soTimeout = 180_000 // 3 minutes timeout
-                activeAuthServer = server
-                val port = server.localPort
+                server = srv
+                srv.soTimeout = 180_000 // 3 minutes timeout
+                activeAuthServer = srv
+                val port = srv.localPort
                 val redirectUri = "http://127.0.0.1:$port/callback"
 
                 // Generate PKCE verifier & S256 challenge
@@ -195,7 +196,7 @@ object GoogleDriveClient {
                 }
 
                 // Wait for Google redirect to 127.0.0.1:<port>/callback?code=...
-                val sock = server.accept()
+                val sock = srv.accept()
                 var authCode: String? = null
                 var oauthError: String? = null
                 sock.use { s ->
@@ -1020,13 +1021,14 @@ object GDriveTransferEngine {
             rawResp = Td.sendSync(TdApi.SendMessage().apply {
                 this.chatId = chatId
                 this.inputMessageContent = TdApi.InputMessageDocument().apply {
-                    this.document = TdApi.InputFileLocal(file.absolutePath)
+                    this.document = TdApi.InputDocument().apply {
+                        document = TdApi.InputFileLocal(file.absolutePath)
+                    }
                     this.caption = if (caption.isNotBlank()) TdApi.FormattedText(caption, emptyArray()) else null
-                    this.disableContentTypeDetection = true
                 }
             }, 30)
             if (rawResp is TdApi.Error && (rawResp.code == 429 || rawResp.message.orEmpty().contains("FLOOD_WAIT", true))) {
-                val waitSec = Regex("(\d+)").find(rawResp.message.orEmpty())?.groupValues?.get(1)?.toIntOrNull()?.coerceIn(3, 120) ?: 10
+                val waitSec = Regex("\\d+").find(rawResp.message.orEmpty())?.groupValues?.get(1)?.toIntOrNull()?.coerceIn(3, 120) ?: 10
                 for (rem in waitSec downTo 1) {
                     if (cancelled.get()) return false
                     emit(state.copy(detail = "⏳ Telegram rate limit: auto-resuming in ${rem}s…"))
@@ -1185,7 +1187,8 @@ object GDriveTransferEngine {
                     try {
                         BufferedOutputStream(FileOutputStream(mergedFile), 256 * 1024).use { bos ->
                             for (p in sortedParts) {
-                                val mf = p.mainFile() ?: run { mergeOk = false; break }
+                                val mf = p.mainFile()
+                                if (mf == null) { mergeOk = false; break }
                                 val dl = Td.downloadFileBlocking(resolvedChatId, p.messageId, mf.id, 600)
                                 val lf = dl?.local?.path?.let { File(it) }
                                 if (lf == null || !lf.exists()) { mergeOk = false; break }

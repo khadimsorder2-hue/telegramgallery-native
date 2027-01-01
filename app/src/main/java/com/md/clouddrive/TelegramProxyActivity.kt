@@ -109,7 +109,7 @@ class TelegramProxyActivity : AppCompatActivity() {
         Td.send(TdApi.GetProxies()) { obj ->
             if (isFinishing || isDestroyed) return@send
             listWrap.removeAllViews()
-            val proxies = (obj as? TdApi.Proxies)?.proxies ?: emptyArray()
+            val proxies = (obj as? TdApi.AddedProxies)?.proxies ?: emptyArray()
             statusTv.text = if (proxies.isEmpty()) "No proxies configured (Direct connection active)"
             else "${proxies.size} saved proxy server(s)"
 
@@ -120,7 +120,7 @@ class TelegramProxyActivity : AppCompatActivity() {
             val txtSec = if (isLight) ThemeHelper.TEXT_SECONDARY_LIGHT else Color.parseColor("#94A3B8")
 
             for (p in proxies) {
-                val typeLabel = when (p.type) {
+                val typeLabel = when (p.proxy.type) {
                     is TdApi.ProxyTypeMtproto -> "MTProto"
                     is TdApi.ProxyTypeSocks5 -> "SOCKS5"
                     else -> "HTTP"
@@ -135,7 +135,7 @@ class TelegramProxyActivity : AppCompatActivity() {
                     ).apply { bottomMargin = (8 * dp).toInt() }
                     setOnClickListener {
                         Td.send(TdApi.EnableProxy(p.id)) {
-                            PremiumToast.make(this@TelegramProxyActivity, "Enabled ${p.server}:${p.port}", Toast.LENGTH_SHORT).show()
+                            PremiumToast.make(this@TelegramProxyActivity, "Enabled ${p.proxy.server}:${p.proxy.port}", Toast.LENGTH_SHORT).show()
                             loadProxies()
                         }
                     }
@@ -149,7 +149,7 @@ class TelegramProxyActivity : AppCompatActivity() {
                     layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
                 }
                 col.addView(TextView(this).apply {
-                    text = "${if (p.isEnabled) "🟢" else "⚪"} ${p.server}:${p.port}"
+                    text = "${if (p.isEnabled) "🟢" else "⚪"} ${p.proxy.server}:${p.proxy.port}"
                     setTextColor(txtPrimary)
                     textSize = 14f
                     setTypeface(null, Typeface.BOLD)
@@ -191,10 +191,12 @@ class TelegramProxyActivity : AppCompatActivity() {
                     }
                 }
                 Td.send(TdApi.AddProxy().apply {
-                    this.server = host
-                    this.port = port
-                    this.enable = true
-                    this.type = pType
+                    proxy = TdApi.Proxy().apply {
+                        server = host
+                        this.port = port
+                        type = pType
+                    }
+                    enable = true
                 }) { res ->
                     if (res is TdApi.Error) {
                         PremiumToast.make(this, res.message ?: "Invalid proxy", Toast.LENGTH_SHORT).show()

@@ -953,9 +953,10 @@ object TeraBoxClient {
                 rawResp = Td.sendSync(TdApi.SendMessage().apply {
                     this.chatId = chatId
                     this.inputMessageContent = TdApi.InputMessageDocument().apply {
-                        this.document = TdApi.InputFileLocal(file.absolutePath)
+                        this.document = TdApi.InputDocument().apply {
+                            document = TdApi.InputFileLocal(file.absolutePath)
+                        }
                         this.caption = if (caption.isNotBlank()) TdApi.FormattedText(caption, emptyArray()) else null
-                        this.disableContentTypeDetection = true
                     }
                 }, 30)
                 if (rawResp is TdApi.Error && (rawResp.code == 429 || rawResp.message.orEmpty().contains("FLOOD_WAIT", true))) {
@@ -1192,10 +1193,10 @@ object TeraBoxClient {
                     val targetFolderId = GoogleDriveClient.ensureNestedFolderPath(appCtx, baseDriveId, item.relativeSubPath)
                     val upRes = GoogleDriveClient.resumableUploadFile(
                         appCtx,
-                        targetFolderId,
-                        item.name,
                         localFile,
+                        item.name,
                         "application/octet-stream",
+                        targetFolderId,
                         cancelled
                     ) { upBytes, totBytes ->
                         val pct = 50 + if (totBytes > 0L) ((upBytes * 50L) / totBytes).toInt().coerceIn(0, 50) else 25

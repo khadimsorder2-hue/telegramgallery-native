@@ -483,7 +483,7 @@ class CloudBridgeHubActivity : AppCompatActivity() {
             tbEmptyTv.visibility = View.VISIBLE
             tbEmptyTv.text = when {
                 TeraBoxClient.lastListError.isNotBlank() -> "⚠️ ${TeraBoxClient.lastListError}"
-                tbSearchQuery.isNotBlank() -> "No matches for "$tbSearchQuery""
+                tbSearchQuery.isNotBlank() -> "No matches for \"$tbSearchQuery\""
                 else -> "Folder is empty"
             }
             tbRecycler.visibility = View.GONE

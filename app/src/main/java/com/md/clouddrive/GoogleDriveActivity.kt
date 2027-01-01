@@ -388,23 +388,23 @@ class GoogleDriveActivity : AppCompatActivity() {
         override fun getItemCount(): Int = items.size
 
         override fun onBindViewHolder(h: VH, pos: Int) {
-            val it = items[pos]
-            val sel = selectedIds.contains(it.id)
+            val doc = items[pos]
+            val sel = selectedIds.contains(doc.id)
             h.icon.text = when {
-                it.isFolder -> "📁"
-                it.mimeType.startsWith("image/") -> "🖼️"
-                it.mimeType.startsWith("video/") -> "🎬"
-                it.mimeType.startsWith("audio/") -> "🎵"
-                it.mimeType.contains("pdf") -> "📕"
-                it.isGoogleWorkspaceDoc -> "📄"
+                doc.isFolder -> "📁"
+                doc.mimeType.startsWith("image/") -> "🖼️"
+                doc.mimeType.startsWith("video/") -> "🎬"
+                doc.mimeType.startsWith("audio/") -> "🎵"
+                doc.mimeType.contains("pdf") -> "📕"
+                doc.isGoogleWorkspaceDoc -> "📄"
                 else -> "📦"
             }
-            h.name.text = it.name
+            h.name.text = doc.name
             val sizeTxt = when {
-                it.isFolder -> "Folder"
-                it.isGoogleWorkspaceDoc -> "Google Doc (exports automatically)"
-                it.size > LargeFileSplitter.MAX_SINGLE_BYTES -> "${Media.formatBytes(it.size)} • Auto-split >2GB"
-                else -> Media.formatBytes(it.size)
+                doc.isFolder -> "Folder"
+                doc.isGoogleWorkspaceDoc -> "Google Doc (exports automatically)"
+                doc.size > LargeFileSplitter.MAX_SINGLE_BYTES -> "${Media.formatBytes(doc.size)} • Auto-split >2GB"
+                else -> Media.formatBytes(doc.size)
             }
             h.sub.text = sizeTxt
             h.check.text = if (sel) "✅" else ""
@@ -412,21 +412,21 @@ class GoogleDriveActivity : AppCompatActivity() {
 
             h.row.setOnClickListener {
                 if (selectedIds.isNotEmpty()) {
-                    if (sel) selectedIds.remove(it.id) else selectedIds.add(it.id)
+                    if (sel) selectedIds.remove(doc.id) else selectedIds.add(doc.id)
                     updateSelectionBar()
                     notifyItemChanged(pos)
-                } else if (it.isFolder) {
-                    folderStack.addLast(it.id to it.name)
+                } else if (doc.isFolder) {
+                    folderStack.addLast(doc.id to doc.name)
                     searchInput.setText("")
                     loadCurrentFolder()
                 } else {
-                    selectedIds.add(it.id)
+                    selectedIds.add(doc.id)
                     updateSelectionBar()
                     notifyItemChanged(pos)
                 }
             }
             h.row.setOnLongClickListener {
-                if (sel) selectedIds.remove(it.id) else selectedIds.add(it.id)
+                if (sel) selectedIds.remove(doc.id) else selectedIds.add(doc.id)
                 updateSelectionBar()
                 notifyItemChanged(pos)
                 true

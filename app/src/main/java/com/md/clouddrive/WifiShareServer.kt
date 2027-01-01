@@ -379,7 +379,7 @@ object WifiShareServer {
         return if (target.path == canonRoot.path || target.path.startsWith(canonRoot.path + File.separator)) target else null
     }
 
-    private fun serveFile(out: BufferedOutputStream, file: File, headers: Map<String, String>, inline: Boolean) {
+    private fun serveFile(out: OutputStream, file: File, headers: Map<String, String>, inline: Boolean) {
         val len = file.length()
         val mime = guessMime(file.name)
         val rangeHdr = headers["range"]
@@ -447,7 +447,7 @@ object WifiShareServer {
 
     private fun handleUpload(
         rawIn: BufferedInputStream,
-        out: BufferedOutputStream,
+        out: OutputStream,
         headers: Map<String, String>,
         destDir: File
     ) {
@@ -781,7 +781,7 @@ async function uploadFiles(files){
     private fun htmlEsc(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;").replace("'", "&#39;")
     private fun encodePath(p: String) = p.split('/').joinToString("/") { URLEncoder.encode(it, "UTF-8").replace("+", "%20") }
 
-    private fun sendHtml(out: BufferedOutputStream, code: Int, status: String, html: String) {
+    private fun sendHtml(out: OutputStream, code: Int, status: String, html: String) {
         val bytes = html.toByteArray(Charsets.UTF_8)
         val hdr = "HTTP/1.1 $status\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: ${bytes.size}\r\nConnection: close\r\n\r\n"
         out.write(hdr.toByteArray(Charsets.UTF_8))
@@ -789,7 +789,7 @@ async function uploadFiles(files){
         out.flush()
     }
 
-    private fun sendJson(out: BufferedOutputStream, code: Int, json: String) {
+    private fun sendJson(out: OutputStream, code: Int, json: String) {
         val bytes = json.toByteArray(Charsets.UTF_8)
         val status = if (code == 200) "200 OK" else "$code Error"
         val hdr = "HTTP/1.1 $status\r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: ${bytes.size}\r\nConnection: close\r\n\r\n"
@@ -855,7 +855,7 @@ body{margin:0;background:#0B111A;color:#F8FAFC;font-family:-apple-system,Segoe U
         val ctx = appContext
         val pm = ctx?.packageManager
         val list = try { pm?.getInstalledApplications(0) ?: emptyList() } catch (_: Exception) { emptyList() }
-        val userApps = list.filter { ((it.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) == 0 || (it.flags and android.content.pm.ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0 || pm.getLaunchIntentForPackage(it.packageName) != null) }
+        val userApps = list.filter { ((it.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) == 0 || (it.flags and android.content.pm.ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0 || pm?.getLaunchIntentForPackage(it.packageName) != null) }
             .sortedBy { try { pm?.getApplicationLabel(it).toString().lowercase(Locale.US) } catch (_: Exception) { it.packageName } }
         for (ai in userApps) {
             val src = ai.sourceDir ?: continue
@@ -933,6 +933,16 @@ function filterApps(){var q=document.getElementById('aq').value.toLowerCase();do
         sb.append("</div></body></html>")
         return sb.toString()
     }
+
+    private fun escapeHtml(s: String): String =
+        try { android.text.TextUtils.htmlEncode(s) } catch (_: Exception) { s.replace("&","&amp;").replace("<","&lt;").replace(">","&gt;") }
+
+    /** Resolve a WebDAV relative path inside rootDir, blocking path traversal. */
+    private fun resolveSafe(rel: String): File? = try {
+        val base = rootDir.canonicalFile
+        val f = File(base, rel.trimStart('/')).canonicalFile
+        if (f.path == base.path || f.path.startsWith(base.path + File.separator)) f else null
+    } catch (_: Exception) { null }
 
     private fun serveCloudFile(spec: String, headers: Map<String, String>, out: OutputStream, forceDownload: Boolean) {
         val parts = spec.trim('/').split('/')
