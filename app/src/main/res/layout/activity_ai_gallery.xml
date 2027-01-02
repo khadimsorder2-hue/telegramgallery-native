@@ -86,7 +86,7 @@
         android:paddingStart="14dp"
         android:paddingEnd="14dp"
         android:hint="@string/ai_search_hint"
-        android:textColor="@color/white"
+        android:textColor="@color/tb_text_primary"
         android:textColorHint="#77FFFFFF"
         android:textSize="13.5sp"
         android:singleLine="true"

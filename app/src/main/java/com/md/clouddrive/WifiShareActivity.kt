@@ -118,8 +118,7 @@ class WifiShareActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         SecurityHelper.applyScreenSecurity(this)
         setContentView(R.layout.activity_wifi_share)
-        window.statusBarColor = Color.parseColor("#0B111A")
-        window.navigationBarColor = Color.parseColor("#0B111A")
+        ThemeHelper.applySystemBars(this)
 
         netStatus = findViewById(R.id.wsNetStatus)
         statusPill = findViewById(R.id.wsStatusPill)

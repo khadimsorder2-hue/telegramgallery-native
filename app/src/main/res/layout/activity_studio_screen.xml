@@ -81,7 +81,7 @@
             android:paddingStart="12dp"
             android:paddingEnd="12dp"
             android:background="@drawable/bg_pill_dark"
-            android:textColor="@color/white"
+            android:textColor="@color/tb_text_primary"
             android:textSize="12sp"
             android:textStyle="bold"
             android:visibility="gone" />

@@ -18,7 +18,7 @@
         android:paddingEnd="12dp"
         android:paddingTop="8dp"
         android:paddingBottom="8dp"
-        android:background="#0E1623">
+        android:background="@color/card_elevated">
 
         <ImageButton
             android:id="@+id/vsBack"
@@ -88,7 +88,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:scrollbars="none"
-        android:background="#0E1623"
+        android:background="@color/card_elevated"
         android:paddingStart="12dp"
         android:paddingEnd="12dp"
         android:paddingBottom="8dp">
@@ -165,7 +165,7 @@
             android:orientation="vertical"
             android:gravity="center"
             android:padding="24dp"
-            android:background="#EE0B111A"
+            android:background="@color/app_bg"
             android:clickable="true"
             android:focusable="true"
             android:visibility="gone">
@@ -258,7 +258,7 @@
         android:paddingEnd="10dp"
         android:paddingTop="8dp"
         android:paddingBottom="10dp"
-        android:background="#0E1623">
+        android:background="@color/card_elevated">
 
         <TextView
             android:id="@+id/vsNavBack"
@@ -303,7 +303,7 @@
             android:paddingEnd="10dp"
             android:layout_marginStart="4dp"
             android:text="🖥 Desk"
-            android:textColor="#CBD5E1"
+            android:textColor="@color/tb_text_primary"
             android:textSize="11.5sp"
             android:textStyle="bold"
             android:background="@drawable/bg_pill_chip" />
@@ -317,7 +317,7 @@
             android:paddingEnd="10dp"
             android:layout_marginStart="6dp"
             android:text="✨ Lens"
-            android:textColor="#CBD5E1"
+            android:textColor="@color/tb_text_primary"
             android:textSize="11.5sp"
             android:textStyle="bold"
             android:background="@drawable/bg_pill_chip" />
@@ -331,7 +331,7 @@
             android:paddingEnd="10dp"
             android:layout_marginStart="6dp"
             android:text="🌐"
-            android:textColor="#CBD5E1"
+            android:textColor="@color/tb_text_primary"
             android:textSize="13sp"
             android:background="@drawable/bg_pill_chip" />
     </LinearLayout>

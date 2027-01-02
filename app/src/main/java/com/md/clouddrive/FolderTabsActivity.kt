@@ -1109,7 +1109,7 @@ class FolderTabsActivity : AppCompatActivity() {
             PremiumSheet.OptionItem(getString(R.string.forward_to_folder), "Keep originals in current folder", "📤"),
             PremiumSheet.OptionItem(getString(R.string.move_to_folder), "Move & delete from current folder", "📦"),
             PremiumSheet.OptionItem("Move to Subfolder (Instant)", "0-byte caption move inside this channel", "📂"),
-            PremiumSheet.OptionItem("Copy / Move to Google Drive", "Transfer selected files to Google Drive", "☁️")
+            PremiumSheet.OptionItem("Backup Folder to TeraBox", "Upload folder to TeraBox (Ad-Free)", "📦")
         )
         PremiumSheet.showOptions(this, "Send, Copy or Move", "${targets.size} selected item(s)", "📁", modeOpts) { modeIdx ->
             if (modeIdx == 0) {
@@ -1155,23 +1155,12 @@ class FolderTabsActivity : AppCompatActivity() {
                 return@showOptions
             }
             if (modeIdx == 4) {
-                if (!GoogleDriveClient.isConnected(this)) {
-                    GoogleDriveSetupActivity.open(this)
-                    return@showOptions
-                }
-                PremiumSheet.showOptions(
-                    this, "Telegram → Google Drive", "${targets.size} selected item(s)", "☁️",
-                    listOf(
-                        PremiumSheet.OptionItem("Copy to Google Drive", "Keeps files in Telegram", "📥"),
-                        PremiumSheet.OptionItem("Move to Google Drive", "Deletes from Telegram after upload", "📦", isDanger = true)
-                    )
-                ) { gIdx ->
-                    exitSelection()
-                    GDriveTransferEngine.startTelegramToDrive(
-                        this, chatId, title_, driveParentId = "root",
-                        moveMode = (gIdx == 1), specificItems = targets
-                    )
-                    GoogleDriveActivity.open(this)
+                exitSelection()
+                if (!TeraBoxClient.isConnected(this)) {
+                    startActivity(Intent(this, TeraBoxWebLoginActivity::class.java))
+                } else {
+                    TeraBoxClient.TransferEngine.startTelegramToTeraBox(this, chatId, title_)
+                    CloudBridgeHubActivity.open(this, initialTab = 0)
                 }
                 return@showOptions
             }

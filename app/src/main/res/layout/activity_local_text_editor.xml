@@ -101,7 +101,7 @@
             android:background="@null"
             android:gravity="top|start"
             android:padding="14dp"
-            android:textColor="?android:attr/textColorPrimary"
+            android:textColor="@color/tb_text_primary"
             android:textColorHint="#64748B"
             android:textSize="13.5sp"
             android:fontFamily="monospace"

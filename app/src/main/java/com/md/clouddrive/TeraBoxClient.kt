@@ -95,28 +95,70 @@ object TeraBoxClient {
         return if (base.isNotBlank() && !base.contains("PANWEB=")) "$base; PANWEB=1" else base
     }
 
-    /** Auto-extracts `jsToken` from TeraBox page HTML when not yet cached. */
+    /** Auto-extracts `jsToken` and `bdstoken` across active + fallback TeraBox mirrors. */
     fun ensureJsToken(ctx: Context, pageUrl: String? = null): String {
-        val cached = savedJsToken(ctx)
-        if (cached.length >= 16) return cached
+        val cachedJs = savedJsToken(ctx)
+        val cachedBds = savedBdsToken(ctx)
+        if (cachedJs.length >= 16 && cachedBds.isNotBlank()) return cachedJs
         val cookie = savedCookieHeader(ctx)
-        val host = activeHost(ctx)
-        val target = pageUrl?.takeIf { it.startsWith("http") } ?: "$host/main"
-        val (code, html) = httpGet(target, cookie, host)
-        if (code != 200 || html.isBlank()) return ""
-        val patterns = listOf(
+        val active = activeHost(ctx)
+        val targets = ArrayList<Pair<String, String>>()
+        if (!pageUrl.isNullOrBlank() && pageUrl.startsWith("http")) {
+            val h = Regex("^(https?://[^/]+)").find(pageUrl)?.groupValues?.get(1) ?: active
+            targets.add(pageUrl to h)
+        }
+        listOf(active, "https://www.terabox.com", "https://www.1024terabox.com", "https://www.terabox.app")
+            .distinct()
+            .forEach { h -> targets.add("$h/main" to h) }
+
+        val jsPatterns = listOf(
             Regex("""fn%28%22([A-F0-9]{20,})%22%29""", RegexOption.IGNORE_CASE),
             Regex("""window\.jsToken\s*=\s*["']([^"']{16,})["']"""),
             Regex("""jsToken["']?\s*[:=]\s*["']([A-F0-9]{20,})["']""", RegexOption.IGNORE_CASE)
         )
-        for (p in patterns) {
-            val found = p.find(html)?.groupValues?.get(1)?.trim().orEmpty()
-            if (found.length >= 16) {
-                sp(ctx).edit().putString("js_token", found).apply()
-                return found
+        val bdsPatterns = listOf(
+            Regex("\"bdstoken\"\\s*:\\s*\"([^\"]{8,})\""),
+            Regex("""window\.bdstoken\s*=\s*["']([^"']{8,})["']"""),
+            Regex("""bdstoken["']?\s*[:=]\s*["']([A-Za-z0-9_-]{8,})["']""")
+        )
+        var foundJs = cachedJs
+        var foundBds = cachedBds
+        for ((target, host) in targets) {
+            val (code, html) = httpGet(target, cookie, host)
+            if (code != 200 || html.isBlank()) continue
+            if (foundJs.length < 16) {
+                for (p in jsPatterns) {
+                    val m = p.find(html)?.groupValues?.get(1)?.trim().orEmpty()
+                    if (m.length >= 16) { foundJs = m; break }
+                }
+            }
+            if (foundBds.isBlank()) {
+                for (p in bdsPatterns) {
+                    val m = p.find(html)?.groupValues?.get(1)?.trim().orEmpty()
+                    if (m.length >= 8 && m != "null") { foundBds = m; break }
+                }
+            }
+            if (foundJs.length >= 16 || foundBds.isNotBlank()) {
+                val ed = sp(ctx).edit()
+                if (foundJs.length >= 16) ed.putString("js_token", foundJs)
+                if (foundBds.isNotBlank()) ed.putString("bds_token", foundBds)
+                ed.apply()
+                if (foundJs.length >= 16 && foundBds.isNotBlank()) break
             }
         }
-        return ""
+        return foundJs
+    }
+
+    fun savedBdsToken(ctx: Context): String = sp(ctx).getString("bds_token", "").orEmpty()
+
+    /** Builds `&jsToken=...&bdstoken=...` query fragment for authenticated Web API endpoints. */
+    private fun authQueryParams(ctx: Context): String {
+        val js = ensureJsToken(ctx)
+        val bds = savedBdsToken(ctx)
+        val sb = StringBuilder()
+        if (js.isNotBlank()) sb.append("&jsToken=").append(URLEncoder.encode(js, "UTF-8"))
+        if (bds.isNotBlank()) sb.append("&bdstoken=").append(URLEncoder.encode(bds, "UTF-8"))
+        return sb.toString()
     }
 
     fun buildHlsStreamUrl(ctx: Context, item: TbItem, quality: String = "M3U8_AUTO_720"): String {
@@ -149,7 +191,8 @@ object TeraBoxClient {
         host: String,
         ndus: String,
         fullCookie: String = "",
-        jsToken: String = ""
+        jsToken: String = "",
+        bdsToken: String = ""
     ) {
         val cleanHost = if (host.startsWith("http")) host.trimEnd('/') else DEFAULT_HOST
         val cleanNdus = ndus.trim().removePrefix("ndus=").substringBefore(';').trim()
@@ -158,7 +201,10 @@ object TeraBoxClient {
             .putString("active_host", cleanHost)
             .putString("ndus", cleanNdus)
             .putString("cookie_header", cookie)
-            .apply { if (jsToken.isNotBlank()) putString("js_token", jsToken.trim()) }
+            .apply {
+                if (jsToken.isNotBlank()) putString("js_token", jsToken.trim())
+                if (bdsToken.isNotBlank()) putString("bds_token", bdsToken.trim())
+            }
             .apply()
     }
 
@@ -228,7 +274,7 @@ object TeraBoxClient {
         val host = activeHost(ctx)
         val normDir = if (dir.isBlank()) "/" else if (dir.startsWith("/")) dir else "/$dir"
         val encDir = URLEncoder.encode(normDir, "UTF-8")
-        val jsTok = ensureJsToken(ctx).let { if (it.isNotBlank()) "&jsToken=${URLEncoder.encode(it, "UTF-8")}" else "" }
+        val jsTok = authQueryParams(ctx)
         val pageSize = 500
         val out = ArrayList<TbItem>()
         var page = 1
@@ -311,7 +357,7 @@ object TeraBoxClient {
         if (cookie.isBlank() || clean.isEmpty()) return false
         val host = activeHost(ctx)
         val fullPath = if (parentDir == "/" || parentDir.isBlank()) "/$clean" else "${parentDir.trimEnd('/')}/$clean"
-        val jsTok = ensureJsToken(ctx).let { if (it.isNotBlank()) "&jsToken=${URLEncoder.encode(it, "UTF-8")}" else "" }
+        val jsTok = authQueryParams(ctx)
         val form = "path=${URLEncoder.encode(fullPath, "UTF-8")}&isdir=1&block_list=%5B%5D"
         val url = "$host/api/create?a=commit&app_id=250528&web=1$jsTok"
         val (code, body) = httpPostForm(url, form, cookie, host)
@@ -324,7 +370,7 @@ object TeraBoxClient {
         val clean = newName.trim().replace(Regex("[\\\\/:*?\"<>|]"), "_")
         if (cookie.isBlank() || fullPath.isBlank() || clean.isEmpty()) return false
         val host = activeHost(ctx)
-        val jsTok = ensureJsToken(ctx).let { if (it.isNotBlank()) "&jsToken=${URLEncoder.encode(it, "UTF-8")}" else "" }
+        val jsTok = authQueryParams(ctx)
         val entry = JSONObject().apply {
             put("path", fullPath)
             put("newname", clean)
@@ -341,7 +387,7 @@ object TeraBoxClient {
         val cookie = savedCookieHeader(ctx)
         if (cookie.isBlank() || paths.isEmpty()) return false
         val host = activeHost(ctx)
-        val jsTok = savedJsToken(ctx).let { if (it.isNotBlank()) "&jsToken=${URLEncoder.encode(it, "UTF-8")}" else "" }
+        val jsTok = authQueryParams(ctx)
         val arr = JSONArray()
         paths.forEach { arr.put(it) }
         val form = "filelist=${URLEncoder.encode(arr.toString(), "UTF-8")}"
@@ -371,6 +417,8 @@ object TeraBoxClient {
             if (depth > 5) return null
             val q = StringBuilder("$host/share/list?app_id=250528&web=1&channel=dubox&clienttype=0")
             q.append("&shorturl=").append(URLEncoder.encode(shortUrl, "UTF-8"))
+            val authQ = authQueryParams(ctx)
+            if (authQ.isNotBlank()) q.append(authQ)
             if (isRoot) q.append("&root=1") else q.append("&root=0&dir=").append(URLEncoder.encode(dir ?: "/", "UTF-8"))
             if (pwd.isNotBlank()) q.append("&pwd=").append(URLEncoder.encode(pwd.trim(), "UTF-8"))
             val (code, body) = httpGet(q.toString(), cookie, host)
@@ -459,6 +507,7 @@ object TeraBoxClient {
                     readTimeout = 45000
                     setRequestProperty("User-Agent", REAL_ANDROID_UA)
                     setRequestProperty("Referer", "$host/")
+                    setRequestProperty("Origin", host)
                     setRequestProperty("Accept", "*/*")
                     if (cookie.isNotBlank()) setRequestProperty("Cookie", cookie)
                 }
@@ -467,7 +516,7 @@ object TeraBoxClient {
                     val loc = c.getHeaderField("Location")
                     c.disconnect()
                     if (loc.isNullOrBlank()) return false
-                    currentUrl = loc
+                    currentUrl = URL(URL(currentUrl), loc).toString()
                     redirects++
                 } else {
                     conn = c
@@ -527,13 +576,13 @@ object TeraBoxClient {
         val cookie = savedCookieHeader(ctx)
         if (cookie.isBlank() || !localFile.exists() || !localFile.isFile) return false
         val host = activeHost(ctx)
-        val uploadHost = if (host.contains("1024terabox")) "https://c-jp.1024terabox.com" else "https://c-jp.terabox.com"
+        val defaultUploadHost = if (host.contains("1024terabox")) "https://c-jp.1024terabox.com" else "https://c-jp.terabox.com"
         val cleanName = remoteFileName.trim().replace(Regex("[\\\\/:*?\"<>|]"), "_").ifBlank { localFile.name }
         val normDir = if (remoteDir.isBlank() || remoteDir == "/") "" else "/${remoteDir.trim('/')}"
         val remotePath = "$normDir/$cleanName"
         val totalLen = localFile.length()
         val chunkSize = 4 * 1024 * 1024 // 4 MB standard TeraBox shard
-        val jsTok = ensureJsToken(ctx).let { if (it.isNotBlank()) "&jsToken=${URLEncoder.encode(it, "UTF-8")}" else "" }
+        val jsTok = authQueryParams(ctx)
 
         // Step 1: Compute chunk MD5 block_list
         onProgress(2, "Hashing ${localFile.name}…")
@@ -576,6 +625,12 @@ object TeraBoxClient {
         }
         val uploadId = preJson.optString("uploadid")
         if (uploadId.isBlank()) return false
+        val rawUpDom = preJson.optString("upload_domain").trim().trimEnd('/')
+        val uploadHost = when {
+            rawUpDom.startsWith("http://") || rawUpDom.startsWith("https://") -> rawUpDom
+            rawUpDom.isNotBlank() -> "https://$rawUpDom"
+            else -> defaultUploadHost
+        }
 
         // Step 3: Upload 4 MB shards via multipart POST
         val boundary = "----TeleCloudTb${System.currentTimeMillis()}"
@@ -601,6 +656,7 @@ object TeraBoxClient {
                         readTimeout = 60000
                         setRequestProperty("User-Agent", REAL_ANDROID_UA)
                         setRequestProperty("Referer", "$host/")
+                    setRequestProperty("Origin", host)
                         setRequestProperty("Cookie", cookie)
                         setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
                     }
@@ -646,6 +702,7 @@ object TeraBoxClient {
                 readTimeout = 25000
                 setRequestProperty("User-Agent", REAL_ANDROID_UA)
                 setRequestProperty("Referer", "$refererHost/")
+                setRequestProperty("Origin", refererHost)
                 setRequestProperty("Accept", "application/json, text/plain, */*")
                 if (cookie.isNotBlank()) setRequestProperty("Cookie", cookie)
             }
@@ -669,6 +726,7 @@ object TeraBoxClient {
                 readTimeout = 25000
                 setRequestProperty("User-Agent", REAL_ANDROID_UA)
                 setRequestProperty("Referer", "$refererHost/")
+                setRequestProperty("Origin", refererHost)
                 setRequestProperty("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8")
                 if (cookie.isNotBlank()) setRequestProperty("Cookie", cookie)
             }
@@ -801,6 +859,7 @@ object TeraBoxClient {
         ) {
             val total = files.size
             var done = 0
+            var failed = 0
             val tmpDir = File(ctx.cacheDir, "terabox_bridge_tmp").apply { mkdirs() }
             val title = when {
                 isShareLink -> "TeraBox Link → Telegram"
@@ -841,14 +900,15 @@ object TeraBoxClient {
                     item.name,
                     ((done * 100) / total.coerceAtLeast(1))
                 )
-                val dlink = item.dlink.ifBlank { fetchDownloadLink(ctx, item.fsId).orEmpty() }
+                val cachedDlink = item.dlink
+                val dlink = cachedDlink.ifBlank { fetchDownloadLink(ctx, item.fsId).orEmpty() }
                 if (dlink.isBlank()) {
-                    done++
+                    failed++
                     continue
                 }
                 val safeName = item.name.replace(Regex("[\\\\/:*?\"<>|]"), "_")
                 val localFile = File(tmpDir, "${System.currentTimeMillis()}_$safeName")
-                val dlOk = downloadToFile(ctx, dlink, localFile, cancelled) { got, tot, bps ->
+                var dlOk = downloadToFile(ctx, dlink, localFile, cancelled) { got, tot, bps ->
                     val pct = if (tot > 0L) ((got * 50L) / tot).toInt().coerceIn(0, 50) else 25
                     emit(
                         state.copy(
@@ -858,8 +918,19 @@ object TeraBoxClient {
                         )
                     )
                 }
+                // Stale dlink retry (1x) using fresh /api/filemetas
+                if (!dlOk && !cancelled.get() && cachedDlink.isNotBlank() && item.fsId != 0L) {
+                    val fresh = fetchDownloadLink(ctx, item.fsId).orEmpty()
+                    if (fresh.isNotBlank() && fresh != cachedDlink) {
+                        dlOk = downloadToFile(ctx, fresh, localFile, cancelled) { got, tot, bps ->
+                            val pct = if (tot > 0L) ((got * 50L) / tot).toInt().coerceIn(0, 50) else 25
+                            emit(state.copy(detail = "Retrying ${Media.formatBytes(got)}…", filePct = pct, bytesPerSec = bps))
+                        }
+                    }
+                }
                 if (!dlOk || cancelled.get()) {
                     try { localFile.delete() } catch (_: Exception) {}
+                    if (!cancelled.get()) failed++
                     continue
                 }
 
@@ -886,6 +957,8 @@ object TeraBoxClient {
                         deleteRemotePaths(ctx, listOf(item.path))
                     }
                     done++
+                } else {
+                    failed++
                 }
             }
 
@@ -894,8 +967,9 @@ object TeraBoxClient {
                 emit(TransferState(active = false, doneFiles = done, totalFiles = total, error = "Cancelled ($done/$total done)"))
                 TransferNotificationHelper.showBridgeDone(ctx, title, "Cancelled ($done/$total files)")
             } else {
-                emit(TransferState(active = false, doneFiles = done, totalFiles = total, detail = "✅ Completed $done / $total files"))
-                TransferNotificationHelper.showBridgeDone(ctx, title, "Completed $done/$total files")
+                val summary = if (failed > 0) "✅ $done / $total done · ⚠️ $failed skipped" else "✅ Completed $done / $total files"
+                emit(TransferState(active = false, doneFiles = done, totalFiles = total, detail = summary))
+                TransferNotificationHelper.showBridgeDone(ctx, title, if (failed > 0) "$done/$total done · $failed skipped" else "Completed $done/$total files")
             }
         }
 
@@ -1087,132 +1161,5 @@ object TeraBoxClient {
             )
             return res?.local?.path?.takeIf { res.local.isDownloadingCompleted && it.isNotBlank() }
         }
-
-        /** Direct Cross-Cloud Transfer: Google Drive (root) -> TeraBox. */
-        fun startDriveToTeraBox(
-            ctx: Context,
-            tbDestFolder: String,
-            moveMode: Boolean
-        ) {
-            if (state.active) return
-            val appCtx = ctx.applicationContext
-            cancelled.set(false)
-            worker.execute {
-                val title = if (moveMode) "Moving Drive → TeraBox" else "Copying Drive → TeraBox"
-                CloudSyncForegroundService.start(appCtx, title, "Listing Google Drive…")
-                emit(TransferState(active = true, title = title, detail = "Scanning Google Drive…"))
-                val files = ArrayList<Pair<GoogleDriveClient.DriveItem, String>>()
-                fun walk(folderId: String, rel: String, depth: Int) {
-                    if (depth > 6 || cancelled.get()) return
-                    for (it in GoogleDriveClient.listAllInFolder(appCtx, folderId)) {
-                        if (it.isFolder) walk(it.id, if (rel.isEmpty()) it.name else "$rel/${it.name}", depth + 1)
-                        else files.add(it to rel)
-                    }
-                }
-                walk("root", "", 0)
-                if (files.isEmpty()) {
-                    CloudSyncForegroundService.stop(appCtx)
-                    emit(TransferState(active = false, error = "Google Drive is empty"))
-                    return@execute
-                }
-                val tmpDir = File(appCtx.cacheDir, "cross_cloud_tmp").apply { mkdirs() }
-                var done = 0
-                val total = files.size
-                for ((item, rel) in files) {
-                    if (cancelled.get()) break
-                    emit(TransferState(active = true, title = title, currentFile = item.name, detail = "Downloading from Drive…", doneFiles = done, totalFiles = total, filePct = 5))
-                    TransferNotificationHelper.showBridgeProgress(appCtx, "$title (${done + 1}/$total)", item.name, (done * 100) / total)
-                    val pair = GoogleDriveClient.openDownloadStream(appCtx, item) ?: continue
-                    val safe = item.name.replace(Regex("[\\\\/:*?\"<>|]"), "_")
-                    val localFile = File(tmpDir, "${System.currentTimeMillis()}_$safe")
-                    val dlOk = try {
-                        pair.second.use { inp -> FileOutputStream(localFile).use { out -> inp.copyTo(out) } }
-                        true
-                    } catch (_: Exception) { false } finally { try { pair.first.disconnect() } catch (_: Exception) {} }
-                    if (!dlOk || !localFile.exists()) { try { localFile.delete() } catch (_: Exception) {}; continue }
-                    val destDir = listOf(tbDestFolder.trim('/'), rel).filter { it.isNotBlank() }.joinToString("/")
-                    val upOk = uploadLocalFile(appCtx, localFile, "/$destDir", item.name, cancelled) { p, msg ->
-                        emit(state.copy(detail = msg, filePct = p))
-                    }
-                    try { localFile.delete() } catch (_: Exception) {}
-                    if (upOk) {
-                        if (moveMode) GoogleDriveClient.trashFile(appCtx, item.id)
-                        done++
-                    }
-                }
-                CloudSyncForegroundService.stop(appCtx)
-                TransferNotificationHelper.showBridgeDone(appCtx, title, "Completed $done/$total files")
-                emit(TransferState(active = false, doneFiles = done, totalFiles = total, detail = "✅ Completed $done / $total files"))
-            }
-        }
-
-        /** Direct Cross-Cloud Transfer: TeraBox (root) -> Google Drive. */
-        fun startTeraBoxToDrive(
-            ctx: Context,
-            driveFolderName: String,
-            moveMode: Boolean
-        ) {
-            if (state.active) return
-            val appCtx = ctx.applicationContext
-            cancelled.set(false)
-            worker.execute {
-                val title = if (moveMode) "Moving TeraBox → Drive" else "Copying TeraBox → Drive"
-                CloudSyncForegroundService.start(appCtx, title, "Listing TeraBox…")
-                emit(TransferState(active = true, title = title, detail = "Scanning TeraBox…"))
-                val files = ArrayList<TbItem>()
-                fun walk(dir: String, rel: String, depth: Int) {
-                    if (depth > 6 || cancelled.get()) return
-                    for (it in listDir(appCtx, dir)) {
-                        if (it.isDir) walk(it.path, if (rel.isEmpty()) it.name else "$rel/${it.name}", depth + 1)
-                        else files.add(it.copy(relativeSubPath = rel))
-                    }
-                }
-                walk("/", "", 0)
-                if (files.isEmpty()) {
-                    CloudSyncForegroundService.stop(appCtx)
-                    emit(TransferState(active = false, error = lastListError.ifBlank { "TeraBox is empty" }))
-                    return@execute
-                }
-                val baseDriveId = GoogleDriveClient.findOrCreateFolder(appCtx, driveFolderName, "root") ?: "root"
-                val tmpDir = File(appCtx.cacheDir, "cross_cloud_tmp").apply { mkdirs() }
-                var done = 0
-                val total = files.size
-                for (item in files) {
-                    if (cancelled.get()) break
-                    emit(TransferState(active = true, title = title, currentFile = item.name, detail = "Downloading from TeraBox…", doneFiles = done, totalFiles = total, filePct = 5))
-                    TransferNotificationHelper.showBridgeProgress(appCtx, "$title (${done + 1}/$total)", item.name, (done * 100) / total)
-                    val dlink = item.dlink.ifBlank { fetchDownloadLink(appCtx, item.fsId).orEmpty() }
-                    if (dlink.isBlank()) continue
-                    val safe = item.name.replace(Regex("[\\\\/:*?\"<>|]"), "_")
-                    val localFile = File(tmpDir, "${System.currentTimeMillis()}_$safe")
-                    val dlOk = downloadToFile(appCtx, dlink, localFile, cancelled) { got, tot, bps ->
-                        val pct = if (tot > 0L) ((got * 50L) / tot).toInt().coerceIn(0, 50) else 25
-                        emit(state.copy(detail = "Downloading ${Media.formatBytes(got)}", filePct = pct, bytesPerSec = bps))
-                    }
-                    if (!dlOk) { try { localFile.delete() } catch (_: Exception) {}; continue }
-                    val targetFolderId = GoogleDriveClient.ensureNestedFolderPath(appCtx, baseDriveId, item.relativeSubPath)
-                    val upRes = GoogleDriveClient.resumableUploadFile(
-                        appCtx,
-                        localFile,
-                        item.name,
-                        "application/octet-stream",
-                        targetFolderId,
-                        cancelled
-                    ) { upBytes, totBytes ->
-                        val pct = 50 + if (totBytes > 0L) ((upBytes * 50L) / totBytes).toInt().coerceIn(0, 50) else 25
-                        emit(state.copy(detail = "Uploading to Drive…", filePct = pct))
-                    }
-                    try { localFile.delete() } catch (_: Exception) {}
-                    if (upRes != null) {
-                        if (moveMode && item.path.isNotBlank()) deleteRemotePaths(appCtx, listOf(item.path))
-                        done++
-                    }
-                }
-                CloudSyncForegroundService.stop(appCtx)
-                TransferNotificationHelper.showBridgeDone(appCtx, title, "Completed $done/$total files")
-                emit(TransferState(active = false, doneFiles = done, totalFiles = total, detail = "✅ Completed $done / $total files"))
-            }
-        }
-
     }
 }

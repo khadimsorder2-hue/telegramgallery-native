@@ -340,120 +340,6 @@
                             android:textStyle="bold" />
                     </LinearLayout>
                 </LinearLayout>
-
-                <!-- Connected Google Drive Storage Card (Phone Memory / SD Card style, v36.5) -->
-                <LinearLayout
-                    android:id="@+id/homeDriveStorageCard"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:layout_marginStart="16dp"
-                    android:layout_marginEnd="16dp"
-                    android:layout_marginBottom="10dp"
-                    android:paddingStart="16dp"
-                    android:paddingEnd="16dp"
-                    android:paddingTop="13dp"
-                    android:paddingBottom="13dp"
-                    android:background="@drawable/bg_home_summary_premium"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:visibility="gone">
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal"
-                        android:gravity="center_vertical">
-
-                        <TextView
-                            android:layout_width="36dp"
-                            android:layout_height="36dp"
-                            android:gravity="center"
-                            android:text="☁️"
-                            android:textSize="20sp" />
-
-                        <LinearLayout
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:orientation="vertical"
-                            android:layout_marginStart="10dp">
-
-                            <TextView
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="Google Drive"
-                                android:textColor="#F8FAFC"
-                                android:textSize="14sp"
-                                android:textStyle="bold" />
-
-                            <TextView
-                                android:id="@+id/homeDriveAccountTv"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="1dp"
-                                android:maxLines="1"
-                                android:ellipsize="end"
-                                android:text="Connected"
-                                android:textColor="#38BDF8"
-                                android:textSize="11.5sp"
-                                android:textStyle="bold" />
-                        </LinearLayout>
-
-                        <TextView
-                            android:id="@+id/homeDrivePctBadge"
-                            android:layout_width="wrap_content"
-                            android:layout_height="24dp"
-                            android:gravity="center"
-                            android:paddingStart="10dp"
-                            android:paddingEnd="10dp"
-                            android:background="@drawable/bg_pill_button_tonal"
-                            android:text="--%"
-                            android:textColor="#38BDF8"
-                            android:textSize="11sp"
-                            android:textStyle="bold" />
-                    </LinearLayout>
-
-                    <ProgressBar
-                        android:id="@+id/homeDriveStorageBar"
-                        style="?android:attr/progressBarStyleHorizontal"
-                        android:layout_width="match_parent"
-                        android:layout_height="7dp"
-                        android:layout_marginTop="11dp"
-                        android:max="100"
-                        android:progress="0"
-                        android:progressDrawable="@drawable/bg_progress_modern" />
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal"
-                        android:gravity="center_vertical"
-                        android:layout_marginTop="7dp">
-
-                        <TextView
-                            android:id="@+id/homeDriveStorageText"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:text="-- / --"
-                            android:textColor="#CBD5E1"
-                            android:textSize="11.5sp"
-                            android:maxLines="1"
-                            android:ellipsize="end" />
-
-                        <TextView
-                            android:id="@+id/homeDriveFreeText"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="8dp"
-                            android:text="-- free"
-                            android:textColor="#22C55E"
-                            android:textSize="11.5sp"
-                            android:textStyle="bold" />
-                    </LinearLayout>
-                </LinearLayout>
-
                 <!-- Connected TeraBox Storage Card (Phone Memory / SD Card style, v36.5) -->
                 <LinearLayout
                     android:id="@+id/homeTeraBoxStorageCard"
@@ -567,7 +453,7 @@
                     </LinearLayout>
                 </LinearLayout>
 
-                <!-- Subtle 1-Line Connect Pill (shown only when Drive or TeraBox isn't connected yet) -->
+                <!-- Subtle 1-Line Connect Pill (shown only when TeraBox isn't connected yet) -->
                 <TextView
                     android:id="@+id/homeConnectCloudsPill"
                     android:layout_width="match_parent"
@@ -577,7 +463,7 @@
                     android:layout_marginBottom="10dp"
                     android:gravity="center"
                     android:background="@drawable/bg_subfolder_card"
-                    android:text="+ Connect Google Drive / TeraBox"
+                    android:text="+ Connect TeraBox (Ad-Free)"
                     android:textColor="@color/primary"
                     android:textSize="12sp"
                     android:textStyle="bold"
@@ -1404,7 +1290,7 @@
                 android:text="@string/action_import_channel"
                 android:textSize="13sp"
                 android:textStyle="bold"
-                android:textColor="@color/text_primary_dark" />
+                android:textColor="@color/tb_text_primary" />
             <FrameLayout
                 android:layout_width="44dp"
                 android:layout_height="44dp"
@@ -1435,7 +1321,7 @@
                 android:text="@string/action_new_folder"
                 android:textSize="13sp"
                 android:textStyle="bold"
-                android:textColor="@color/text_primary_dark" />
+                android:textColor="@color/tb_text_primary" />
             <FrameLayout
                 android:layout_width="44dp"
                 android:layout_height="44dp"
@@ -1466,7 +1352,7 @@
                 android:text="@string/action_sync_folder"
                 android:textSize="13sp"
                 android:textStyle="bold"
-                android:textColor="@color/text_primary_dark" />
+                android:textColor="@color/tb_text_primary" />
             <FrameLayout
                 android:layout_width="44dp"
                 android:layout_height="44dp"
@@ -1496,7 +1382,7 @@
                 android:text="@string/action_upload"
                 android:textSize="13sp"
                 android:textStyle="bold"
-                android:textColor="@color/text_primary_dark" />
+                android:textColor="@color/tb_text_primary" />
             <FrameLayout
                 android:layout_width="44dp"
                 android:layout_height="44dp"

@@ -273,35 +273,54 @@ object Td {
      */
     fun fetchJoinedChannelsAndGroups(): List<JoinedChat> {
         if (!ensureReady(20)) return emptyList()
-        // Trigger TDLib to load chat lists from Telegram servers (404 = already fully loaded)
-        sendSync(TdApi.LoadChats(TdApi.ChatListMain(), 100), 15)
-        sendSync(TdApi.LoadChats(TdApi.ChatListArchive(), 50), 10)
+        // Loop LoadChats until TDLib returns 404 (all chats loaded) so older/removed channels are never missed
+        for (listType in listOf(TdApi.ChatListMain(), TdApi.ChatListArchive())) {
+            for (i in 0 until 12) {
+                val res = sendSync(TdApi.LoadChats(listType, 100), 12)
+                if (res is TdApi.Error && res.code == 404) break
+                if (res == null) break
+            }
+        }
 
         val ids = LinkedHashSet<Long>()
-        cast<TdApi.Chats>(sendSync(TdApi.GetChats(TdApi.ChatListMain(), 200), 15))?.chatIds?.forEach { ids.add(it) }
-        cast<TdApi.Chats>(sendSync(TdApi.GetChats(TdApi.ChatListArchive(), 100), 10))?.chatIds?.forEach { ids.add(it) }
+        cast<TdApi.Chats>(sendSync(TdApi.GetChats(TdApi.ChatListMain(), 500), 15))?.chatIds?.forEach { ids.add(it) }
+        cast<TdApi.Chats>(sendSync(TdApi.GetChats(TdApi.ChatListArchive(), 250), 10))?.chatIds?.forEach { ids.add(it) }
 
         val out = mutableListOf<JoinedChat>()
         for (id in ids) {
-            if (isMyChat(id)) continue
-            val chat = cast<TdApi.Chat>(sendSync(TdApi.GetChat(id), 8)) ?: continue
-            val title = chat.title?.trim().orEmpty()
-            if (title.isEmpty()) continue
-            val photoSmall = chat.photo?.small
-            val photoId = photoSmall?.id ?: 0
-            val photoPath = photoSmall?.local?.path?.takeIf { photoSmall.local.isDownloadingCompleted } ?: ""
-            val mini = chat.photo?.minithumbnail?.data
-            when (val t = chat.type) {
-                is TdApi.ChatTypeSupergroup -> {
-                    out.add(JoinedChat(chat.id, title, isChannel = t.isChannel, isProtected = chat.hasProtectedContent, photoFileId = photoId, photoLocalPath = photoPath, miniThumbBytes = mini))
-                }
-                is TdApi.ChatTypeBasicGroup -> {
-                    out.add(JoinedChat(chat.id, title, isChannel = false, isProtected = chat.hasProtectedContent, photoFileId = photoId, photoLocalPath = photoPath, miniThumbBytes = mini))
-                }
-                else -> {}
-            }
+            toJoinedChat(id)?.let { out.add(it) }
         }
         return out
+    }
+
+    /** Live TDLib search across local cache + Telegram servers for channels/groups (fixes removed channel re-import). */
+    fun searchChannelsAndGroups(query: String): List<JoinedChat> {
+        val q = query.trim()
+        if (q.isEmpty() || !ensureReady(12)) return emptyList()
+        val ids = LinkedHashSet<Long>()
+        cast<TdApi.Chats>(sendSync(TdApi.SearchChats(q, 50), 10))?.chatIds?.forEach { ids.add(it) }
+        cast<TdApi.Chats>(sendSync(TdApi.SearchChatsOnServer(q, 50), 10))?.chatIds?.forEach { ids.add(it) }
+        val out = mutableListOf<JoinedChat>()
+        for (id in ids) {
+            toJoinedChat(id)?.let { out.add(it) }
+        }
+        return out
+    }
+
+    private fun toJoinedChat(id: Long): JoinedChat? {
+        if (isMyChat(id)) return null
+        val chat = cast<TdApi.Chat>(sendSync(TdApi.GetChat(id), 8)) ?: return null
+        val title = chat.title?.trim().orEmpty()
+        if (title.isEmpty()) return null
+        val photoSmall = chat.photo?.small
+        val photoId = photoSmall?.id ?: 0
+        val photoPath = photoSmall?.local?.path?.takeIf { photoSmall.local.isDownloadingCompleted } ?: ""
+        val mini = chat.photo?.minithumbnail?.data
+        return when (val t = chat.type) {
+            is TdApi.ChatTypeSupergroup -> JoinedChat(chat.id, title, isChannel = t.isChannel, isProtected = chat.hasProtectedContent, photoFileId = photoId, photoLocalPath = photoPath, miniThumbBytes = mini)
+            is TdApi.ChatTypeBasicGroup -> JoinedChat(chat.id, title, isChannel = false, isProtected = chat.hasProtectedContent, photoFileId = photoId, photoLocalPath = photoPath, miniThumbBytes = mini)
+            else -> null
+        }
     }
 
     /**

@@ -3,7 +3,7 @@
     android:layout_width="match_parent"
     android:layout_height="122dp"
     android:layout_margin="2dp"
-    android:background="#111827">
+    android:background="@color/card_elevated">
 
     <ImageView
         android:id="@+id/studioThumb"
@@ -29,7 +29,7 @@
         android:paddingEnd="6dp"
         android:paddingTop="2dp"
         android:paddingBottom="2dp"
-        android:background="@drawable/bg_pill_dark"
+        android:background="@drawable/bg_viewer_loading_chip"
         android:textColor="@color/white"
         android:textSize="10sp"
         android:textStyle="bold"

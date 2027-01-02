@@ -69,7 +69,7 @@
             android:paddingEnd="12dp"
             android:background="@drawable/bg_pill_dark"
             android:text="Clear"
-            android:textColor="@color/white"
+            android:textColor="@color/tb_text_primary"
             android:textSize="12sp"
             android:textStyle="bold"
             android:visibility="gone" />
@@ -147,7 +147,7 @@
                         android:gravity="center"
                         android:background="@drawable/bg_pill_dark"
                         android:text="⚡ Latest 10"
-                        android:textColor="@color/white"
+                        android:textColor="@color/tb_text_primary"
                         android:textSize="13sp"
                         android:textStyle="bold" />
                 </LinearLayout>
@@ -458,7 +458,7 @@
                         android:gravity="center"
                         android:background="@drawable/bg_pill_dark"
                         android:text="📤 Share All"
-                        android:textColor="@color/white"
+                        android:textColor="@color/tb_text_primary"
                         android:textSize="12.5sp"
                         android:textStyle="bold" />
                 </LinearLayout>

@@ -77,18 +77,7 @@ class MainActivity : AppCompatActivity() {
             liveBar.progress = st.filePct
             val spd = if (st.bytesPerSec > 0L) " · ${Media.formatSpeed(st.bytesPerSec.toDouble())}" else ""
             liveMeta.text = "${st.detail}$spd"
-        } else if (!UploadQueue.currentStats.isRunning && !DownloadTracker.currentStats.isActive && !GDriveTransferEngine.state.running) {
-            liveCard.visibility = View.GONE
-        }
-    }
-    private val gdHomeTransferListener: (GDriveTransferEngine.TransferState) -> Unit = { st ->
-        if (st.running) {
-            liveCard.visibility = View.VISIBLE
-            liveTitle.text = "${st.title} (${st.doneFiles}/${st.totalFiles})"
-            livePct.text = "${st.currentFilePct}%"
-            liveBar.progress = st.currentFilePct
-            liveMeta.text = st.detail
-        } else if (!UploadQueue.currentStats.isRunning && !DownloadTracker.currentStats.isActive && !TeraBoxClient.TransferEngine.state.active) {
+        } else if (!UploadQueue.currentStats.isRunning && !DownloadTracker.currentStats.isActive) {
             liveCard.visibility = View.GONE
         }
     }
@@ -281,8 +270,6 @@ class MainActivity : AppCompatActivity() {
         recentRecycler.adapter = recentAdapter
         buildRecentFilterChips()
         TeraBoxClient.TransferEngine.addListener(tbHomeTransferListener)
-        GDriveTransferEngine.addListener(gdHomeTransferListener)
-        findViewById<View>(R.id.homeDriveStorageCard)?.setOnClickListener { GoogleDriveActivity.open(this) }
         findViewById<View>(R.id.homeTeraBoxStorageCard)?.setOnClickListener { CloudBridgeHubActivity.open(this, initialTab = 1) }
         findViewById<View>(R.id.homeConnectCloudsPill)?.setOnClickListener { CloudBridgeHubActivity.open(this, initialTab = 0) }
         if (Prefs.animations(this)) {
@@ -498,7 +485,7 @@ class MainActivity : AppCompatActivity() {
                     v.alpha = 0f
                     v.translationY = 12f
                     v.visibility = View.VISIBLE
-                    v.animate().alpha(1f).translationY(0f).setDuration(160L).start()
+                    v.animate().alpha(1f).translationY(0f).setDuration(240L).setInterpolator(MotionHelper.M3_DECEL).start()
                 }
             } else {
                 v.visibility = View.GONE
@@ -515,8 +502,10 @@ class MainActivity : AppCompatActivity() {
         for (i in navIds.indices) {
             val isSel = i == tab
             findViewById<View>(navIds[i]).setBackgroundResource(if (isSel) R.drawable.bg_nav_pill_active else 0)
-            findViewById<ImageView>(iconIds[i]).setColorFilter(if (isSel) activeColor else inactiveColor)
+            val iconView = findViewById<ImageView>(iconIds[i])
+            iconView.setColorFilter(if (isSel) activeColor else inactiveColor)
             findViewById<TextView>(labelIds[i]).setTextColor(if (isSel) activeColor else inactiveColor)
+            if (isSel) MotionHelper.popIcon(iconView, tiltDegrees = -7f)
         }
         performHaptic()
     }
@@ -607,13 +596,10 @@ class MainActivity : AppCompatActivity() {
         menuFeatures.add(MenuFeature("📡", "Wi-Fi File Share", "PC & browser wireless transfer", "#0EA5E9") {
             startActivity(Intent(this, WifiShareActivity::class.java))
         })
-        menuFeatures.add(MenuFeature("☁️", "Google Drive Bridge", "Copy/Move TG ↔ Drive & >2GB split", "#4285F4") {
-            GoogleDriveActivity.open(this)
-        })
-        menuFeatures.add(MenuFeature("🌉", "Cloud Sync Hub", "Drive + TeraBox + TG (Ad-Free)", "#38BDF8") {
+        menuFeatures.add(MenuFeature("🌉", "Cloud Sync Hub", "TeraBox ↔ Telegram (Ad-Free)", "#38BDF8") {
             CloudBridgeHubActivity.open(this)
         })
-        menuFeatures.add(MenuFeature("🔀", "Dual-Pane Transfer", "Local ↔ Telegram ↔ Drive side-by-side", "#0EA5E9") {
+        menuFeatures.add(MenuFeature("🔀", "Dual-Pane Transfer", "Local ↔ Telegram ↔ TeraBox", "#0EA5E9") {
             DualPaneTransferActivity.open(this)
         })
         menuFeatures.add(MenuFeature("🧠", "Smart Media & Privacy", "Free Up, dHash, EXIF, PDF & OCR", "#10B981") {
@@ -866,21 +852,13 @@ class MainActivity : AppCompatActivity() {
     } catch (_: Exception) { "Storage & Cache" }
 
     private fun refreshConnectedCloudsCards(forceRefresh: Boolean) {
-        val driveConnected = GoogleDriveClient.isConnected(this)
         val tbConnected = TeraBoxClient.isConnected(this)
-
-        val driveCard = findViewById<View>(R.id.homeDriveStorageCard) ?: return
         val tbCard = findViewById<View>(R.id.homeTeraBoxStorageCard) ?: return
         val connectPill = findViewById<TextView>(R.id.homeConnectCloudsPill) ?: return
 
-        driveCard.visibility = if (driveConnected) View.VISIBLE else View.GONE
         tbCard.visibility = if (tbConnected) View.VISIBLE else View.GONE
-        connectPill.visibility = if (driveConnected && tbConnected) View.GONE else View.VISIBLE
-        connectPill.text = when {
-            !driveConnected && !tbConnected -> "+ Connect Google Drive / TeraBox"
-            !driveConnected -> "+ Connect Google Drive"
-            else -> "+ Connect TeraBox (Ad-Free)"
-        }
+        connectPill.visibility = if (tbConnected) View.GONE else View.VISIBLE
+        connectPill.text = "+ Connect TeraBox (Ad-Free)"
 
         fun paintCard(
             used: Long,
@@ -916,40 +894,6 @@ class MainActivity : AppCompatActivity() {
                 usageTv?.text = "Syncing storage quota…"
                 freeTv?.text = "Tap to open"
                 freeTv?.setTextColor(android.graphics.Color.parseColor("#38BDF8"))
-            }
-        }
-
-        if (driveConnected) {
-            paintCard(
-                GoogleDriveClient.savedUsageBytes(this),
-                GoogleDriveClient.savedLimitBytes(this),
-                GoogleDriveClient.savedEmail(this).ifBlank { "Google Account" },
-                findViewById(R.id.homeDriveAccountTv),
-                findViewById(R.id.homeDrivePctBadge),
-                findViewById(R.id.homeDriveStorageBar),
-                findViewById(R.id.homeDriveStorageText),
-                findViewById(R.id.homeDriveFreeText)
-            )
-            if (forceRefresh || GoogleDriveClient.isQuotaStale(this)) {
-                Thread {
-                    val about = GoogleDriveClient.fetchAbout(this)
-                    if (about != null) {
-                        runOnUiThread {
-                            if (!isFinishing && !isDestroyed) {
-                                paintCard(
-                                    about.usageBytes,
-                                    about.limitBytes,
-                                    about.email.ifBlank { "Google Account" },
-                                    findViewById(R.id.homeDriveAccountTv),
-                                    findViewById(R.id.homeDrivePctBadge),
-                                    findViewById(R.id.homeDriveStorageBar),
-                                    findViewById(R.id.homeDriveStorageText),
-                                    findViewById(R.id.homeDriveFreeText)
-                                )
-                            }
-                        }
-                    }
-                }.start()
             }
         }
 
@@ -990,7 +934,6 @@ class MainActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         TeraBoxClient.TransferEngine.removeListener(tbHomeTransferListener)
-        GDriveTransferEngine.removeListener(gdHomeTransferListener)
         super.onDestroy()
         miniAudioController?.detach()
         Td.removeUpdateHandler(tdUpdateHandler)
@@ -1915,7 +1858,7 @@ class MainActivity : AppCompatActivity() {
                 PremiumSheet.OptionItem("Move Up", "Shift folder earlier in grid", "⬆️"),
                 PremiumSheet.OptionItem("Move Down", "Shift folder later in grid", "⬇️"),
                 PremiumSheet.OptionItem(getString(R.string.upload_to_folder), "Add files directly here", "📤"),
-                PremiumSheet.OptionItem("Copy / Move to Google Drive", "Export whole folder & subfolders to Drive", "☁️"),
+                PremiumSheet.OptionItem("Backup Folder to TeraBox", "Export whole folder & subfolders (Ad-Free)", "📦"),
                 PremiumSheet.OptionItem("Pin Shortcut to Home Screen", "1-tap direct shortcut on phone launcher", "📲"),
                 PremiumSheet.OptionItem(
                     getString(if (isLocked) R.string.vault_unlock_action else R.string.vault_lock_action),
@@ -1957,25 +1900,11 @@ class MainActivity : AppCompatActivity() {
                     4 -> if (Prefs.moveFolder(this@MainActivity, f.chatId, 1)) load(silent = true)
                     5 -> pickFiles(f.chatId)
                     6 -> {
-                        if (!GoogleDriveClient.isConnected(this@MainActivity)) {
-                            GoogleDriveSetupActivity.open(this@MainActivity)
+                        if (!TeraBoxClient.isConnected(this@MainActivity)) {
+                            startActivity(Intent(this@MainActivity, TeraBoxWebLoginActivity::class.java))
                         } else {
-                            PremiumSheet.showOptions(
-                                this@MainActivity,
-                                "${f.title} → Google Drive",
-                                "Preserves subfolders & auto-merges split files",
-                                "☁️",
-                                listOf(
-                                    PremiumSheet.OptionItem("Copy Folder to Google Drive", "Keeps files in Telegram", "📥"),
-                                    PremiumSheet.OptionItem("Move Folder to Google Drive", "Deletes from Telegram after upload", "📦", isDanger = true)
-                                )
-                            ) { mIdx ->
-                                GDriveTransferEngine.startTelegramToDrive(
-                                    this@MainActivity, f.chatId, f.title,
-                                    driveParentId = "root", moveMode = (mIdx == 1)
-                                )
-                                GoogleDriveActivity.open(this@MainActivity)
-                            }
+                            TeraBoxClient.TransferEngine.startTelegramToTeraBox(this@MainActivity, f.chatId, f.title)
+                            CloudBridgeHubActivity.open(this@MainActivity, initialTab = 0)
                         }
                     }
                     7 -> FolderShortcutHelper.pinFolderShortcut(this@MainActivity, f)

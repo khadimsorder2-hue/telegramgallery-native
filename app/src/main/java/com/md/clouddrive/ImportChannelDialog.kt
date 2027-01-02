@@ -34,6 +34,9 @@ object ImportChannelDialog {
         val dp = activity.resources.displayMetrics.density
         fun px(v: Int) = (v * dp).toInt()
 
+        val isLight = ThemeHelper.isLight(activity)
+        val txtPrimary = if (isLight) Color.parseColor("#0F172A") else Color.WHITE
+        val txtMuted = if (isLight) Color.parseColor("#64748B") else 0x99FFFFFF.toInt()
         val root = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(px(16), px(14), px(16), px(10))
@@ -42,8 +45,8 @@ object ImportChannelDialog {
         // Search input
         val searchBox = EditText(activity).apply {
             hint = activity.getString(R.string.import_search_hint)
-            setTextColor(Color.WHITE)
-            setHintTextColor(0x77FFFFFF)
+            setTextColor(txtPrimary)
+            setHintTextColor(txtMuted)
             textSize = 14f
             setSingleLine()
             background = ContextCompat.getDrawable(activity, R.drawable.bg_input_premium)
@@ -55,7 +58,7 @@ object ImportChannelDialog {
 
         val statusView = TextView(activity).apply {
             text = activity.getString(R.string.import_loading)
-            setTextColor(0xAAFFFFFF.toInt())
+            setTextColor(txtMuted)
             textSize = 13f
             gravity = Gravity.CENTER
             setPadding(0, px(20), 0, px(20))
@@ -81,6 +84,10 @@ object ImportChannelDialog {
         val allChats = mutableListOf<Td.JoinedChat>()
         val shownChats = mutableListOf<Td.JoinedChat>()
         val existingIds = Prefs.folders(activity).map { it.chatId }.toHashSet()
+        val recentRemoved = Prefs.recentRemovedChannels(activity).filter { !existingIds.contains(it.chatId) }
+        val removedIds = recentRemoved.map { it.chatId }.toHashSet()
+        val searchHandler = android.os.Handler(android.os.Looper.getMainLooper())
+        var pendingSearch: Runnable? = null
         val downloadedPhotos = ConcurrentHashMap<Int, String>()
         val requestedPhotoIds = ConcurrentHashMap.newKeySet<Int>()
 
@@ -118,13 +125,13 @@ object ImportChannelDialog {
                     setPadding(px(12), 0, px(6), 0)
                 }
                 val titleTv = TextView(activity).apply {
-                    setTextColor(Color.WHITE)
+                    setTextColor(txtPrimary)
                     textSize = 14f
                     typeface = Typeface.DEFAULT_BOLD
                     maxLines = 1
                 }
                 val subTv = TextView(activity).apply {
-                    setTextColor(0x99FFFFFF.toInt())
+                    setTextColor(txtMuted)
                     textSize = 11.5f
                     maxLines = 1
                 }
@@ -186,7 +193,10 @@ object ImportChannelDialog {
                 }
 
                 val isAdded = existingIds.contains(chat.chatId)
-                if (isAdded) {
+                if (!isAdded && removedIds.contains(chat.chatId)) {
+                    tagTv.text = "↩ Re-add"
+                    tagTv.setTextColor(0xFFF59E0B.toInt())
+                } else if (isAdded) {
                     tagTv.text = activity.getString(R.string.already_added)
                     tagTv.setTextColor(0xFF00D4A8.toInt())
                 } else if (chat.isProtected) {
@@ -225,9 +235,10 @@ object ImportChannelDialog {
 
         fun applyFilter(query: String) {
             val q = query.trim().lowercase()
+            val seen = HashSet<Long>()
             shownChats.clear()
             for (c in allChats) {
-                if (q.isEmpty() || c.title.lowercase().contains(q)) {
+                if ((q.isEmpty() || c.title.lowercase().contains(q)) && seen.add(c.chatId)) {
                     shownChats.add(c)
                 }
             }
@@ -245,7 +256,29 @@ object ImportChannelDialog {
         searchBox.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
             override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
-            override fun afterTextChanged(s: Editable?) { applyFilter(s?.toString() ?: "") }
+            override fun afterTextChanged(s: Editable?) {
+                val q = s?.toString() ?: ""
+                applyFilter(q)
+                pendingSearch?.let { searchHandler.removeCallbacks(it) }
+                if (q.trim().length >= 2) {
+                    val r = Runnable {
+                        Thread {
+                            val remote = Td.searchChannelsAndGroups(q.trim())
+                            if (remote.isNotEmpty()) {
+                                activity.runOnUiThread {
+                                    if (!activity.isFinishing && dialog.isShowing) {
+                                        val known = allChats.map { it.chatId }.toHashSet()
+                                        remote.forEach { if (known.add(it.chatId)) allChats.add(it) }
+                                        applyFilter(searchBox.text?.toString() ?: "")
+                                    }
+                                }
+                            }
+                        }.start()
+                    }
+                    pendingSearch = r
+                    searchHandler.postDelayed(r, 260L)
+                }
+            }
         })
 
         dialog.show()
@@ -256,7 +289,9 @@ object ImportChannelDialog {
             activity.runOnUiThread {
                 if (activity.isFinishing) return@runOnUiThread
                 allChats.clear()
-                allChats.addAll(fetched)
+                val seenIds = HashSet<Long>()
+                recentRemoved.forEach { if (seenIds.add(it.chatId)) allChats.add(it) }
+                fetched.forEach { if (seenIds.add(it.chatId)) allChats.add(it) }
                 applyFilter(searchBox.text?.toString() ?: "")
             }
         }.start()
@@ -272,6 +307,7 @@ object ImportChannelDialog {
             activity.getString(R.string.ok)
         ) { customName ->
             val clean = customName.ifEmpty { chat.title }
+            Prefs.clearRecentRemovedChannel(activity, chat.chatId)
             Prefs.addFolder(
                 activity,
                 Prefs.CloudFolder(

@@ -66,6 +66,7 @@ class UploadActivity : AppCompatActivity() {
         }
     }
     private var destChatId = 0L
+    private var selectedSubFolder = ""
     private var monitorOnly = false
     private var started = false
 
@@ -196,6 +197,7 @@ class UploadActivity : AppCompatActivity() {
         }
         captionInput = findViewById(R.id.captionInput)
         val initialCaption = intent.getStringExtra("defaultCaption").orEmpty()
+        selectedSubFolder = CloudSubfolderHelper.extractSubFolderFromCaption(initialCaption)
         if (initialCaption.isNotBlank()) captionInput.setText(initialCaption)
         bottomActionBar = findViewById(R.id.bottomActionBar)
         startBtn = findViewById(R.id.startBtn)
@@ -256,6 +258,62 @@ class UploadActivity : AppCompatActivity() {
         if (options.none { it.first == destChatId }) destChatId = 0L
         val d = resources.displayMetrics.density
 
+        // Declared BEFORE renderCards() so Kotlin lambda captures it cleanly & never vanishes on redraw
+        val subRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            setBackgroundResource(R.drawable.bg_tb_pill_idle)
+            setPadding((14 * d).toInt(), (10 * d).toInt(), (14 * d).toInt(), (10 * d).toInt())
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = (6 * d).toInt(); bottomMargin = (4 * d).toInt() }
+        }
+        val subLabel = TextView(this).apply {
+            text = if (selectedSubFolder.isBlank()) "📂 Subfolder: / (Root)" else "📂 Subfolder: /$selectedSubFolder"
+            textSize = 13f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            setTextColor(getColor(R.color.tb_text_primary))
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        val subHint = TextView(this).apply {
+            text = "Change ▾"
+            textSize = 11.5f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            setTextColor(getColor(R.color.primary))
+        }
+        subRow.addView(subLabel)
+        subRow.addView(subHint)
+        subRow.setOnClickListener {
+            val targetId = destChatId.takeIf { it != 0L } ?: Td.savedChatId()
+            val subs = Prefs.subFolders(this, targetId)
+            val opts = ArrayList<PremiumSheet.OptionItem>()
+            opts.add(PremiumSheet.OptionItem("/ (Root Folder)", "Upload straight to main folder", "📁"))
+            opts.add(PremiumSheet.OptionItem("+ New Subfolder", "Create a new subfolder inside", "➕"))
+            subs.forEach { s -> opts.add(PremiumSheet.OptionItem("/$s", "Upload into this subfolder", "📂")) }
+            PremiumSheet.showOptions(this, "Choose Subfolder", "Works for single & batch uploads", "📂", opts) { idx ->
+                when (idx) {
+                    0 -> {
+                        selectedSubFolder = ""
+                        subLabel.text = "📂 Subfolder: / (Root)"
+                    }
+                    1 -> PremiumSheet.showInput(this, "New Subfolder", "Name your subfolder", "e.g. Photos/2027", "", "Create") { nm ->
+                        val clean = CloudSubfolderHelper.normalizePath(nm)
+                        if (clean.isNotEmpty()) {
+                            Prefs.addSubFolder(this, targetId, clean)
+                            selectedSubFolder = clean
+                            subLabel.text = "📂 Subfolder: /$clean"
+                        }
+                    }
+                    else -> {
+                        val picked = subs[idx - 2]
+                        selectedSubFolder = picked
+                        subLabel.text = "📂 Subfolder: /$picked"
+                    }
+                }
+            }
+        }
+
         fun renderCards() {
             group.removeAllViews()
             for ((id, title, emoji) in options) {
@@ -271,6 +329,8 @@ class UploadActivity : AppCompatActivity() {
                     ).apply { bottomMargin = (7 * d).toInt() }
                     setOnClickListener {
                         destChatId = id
+                        selectedSubFolder = ""
+                        subLabel.text = "📂 Subfolder: / (Root)"
                         renderCards()
                     }
                 }
@@ -286,7 +346,7 @@ class UploadActivity : AppCompatActivity() {
                     text = title
                     textSize = 14f
                     setTypeface(null, android.graphics.Typeface.BOLD)
-                    setTextColor(Color.WHITE)
+                    setTextColor(getColor(R.color.tb_text_primary))
                     layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
                 })
                 card.addView(TextView(this).apply {
@@ -297,6 +357,7 @@ class UploadActivity : AppCompatActivity() {
                 })
                 group.addView(card)
             }
+            group.addView(subRow)
         }
         renderCards()
     }
@@ -664,7 +725,11 @@ class UploadActivity : AppCompatActivity() {
 
         UploadQueue.clearDone(this)
         for (u in targetUris) {
-            UploadQueue.enqueue(this, u, destChatId, fromSync = false, asDocument = asDoc, caption = caption)
+            val cleanSub = CloudSubfolderHelper.normalizePath(selectedSubFolder)
+            if (cleanSub.isNotEmpty()) Prefs.addSubFolder(this, destChatId.takeIf { it != 0L } ?: Td.savedChatId(), cleanSub)
+            val subTag = CloudSubfolderHelper.buildDirTag(cleanSub)
+            val finalCap = if (subTag.isNotEmpty() && !caption.contains("[dir:")) listOf(subTag, caption).filter { it.isNotBlank() }.joinToString("\n") else caption
+            UploadQueue.enqueue(this, u, destChatId, fromSync = false, asDocument = asDoc, caption = finalCap)
         }
         rowCache.clear()
         renderQueueEntries()

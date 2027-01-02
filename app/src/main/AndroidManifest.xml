@@ -357,18 +357,6 @@
             android:windowSoftInputMode="adjustResize" />
 
         <activity
-            android:name=".GoogleDriveSetupActivity"
-            android:exported="false"
-            android:label="Google Drive Setup"
-            android:windowSoftInputMode="adjustResize" />
-
-        <activity
-            android:name=".GoogleDriveActivity"
-            android:exported="false"
-            android:label="Google Drive Bridge"
-            android:windowSoftInputMode="adjustResize" />
-
-        <activity
             android:name=".SmartMediaToolsActivity"
             android:exported="false"
             android:label="Smart Media Tools" />

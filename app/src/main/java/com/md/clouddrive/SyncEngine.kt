@@ -41,6 +41,48 @@ object SyncEngine {
         val percent: Int get() = if (totalFiles <= 0) 100 else ((syncedFiles * 100L) / totalFiles).toInt().coerceIn(0, 100)
     }
 
+
+    private data class TreeFile(val uri: Uri, val mod: Long, val mime: String, val name: String, val size: Long, val relSub: String)
+
+    private fun walkTreeFiles(
+        ctx: Context,
+        treeUri: Uri,
+        parentDocId: String,
+        relSub: String,
+        out: MutableList<TreeFile>,
+        depth: Int = 0
+    ) {
+        if (depth > 6 || out.size >= 5000) return
+        val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentDocId)
+        try {
+            ctx.contentResolver.query(
+                childrenUri,
+                arrayOf(
+                    DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                    DocumentsContract.Document.COLUMN_LAST_MODIFIED,
+                    DocumentsContract.Document.COLUMN_MIME_TYPE,
+                    DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                    DocumentsContract.Document.COLUMN_SIZE
+                ), null, null, null
+            )?.use { c ->
+                while (c.moveToNext() && out.size < 5000) {
+                    val docId = c.getString(0) ?: continue
+                    val mod = c.getLong(1)
+                    val mime = (c.getString(2) ?: "").lowercase(Locale.US)
+                    val name = c.getString(3) ?: ""
+                    val sz = c.getLong(4).coerceAtLeast(0L)
+                    if (mime == DocumentsContract.Document.MIME_TYPE_DIR.lowercase(Locale.US)) {
+                        val nextRel = if (relSub.isEmpty()) name else "$relSub/$name"
+                        walkTreeFiles(ctx, treeUri, docId, nextRel, out, depth + 1)
+                    } else {
+                        val fileUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, docId)
+                        out.add(TreeFile(fileUri, mod, mime, name, sz, relSub))
+                    }
+                }
+            }
+        } catch (_: Exception) {}
+    }
+
     /** Computes exact per-folder file counts, total size, synced vs remaining breakdown. */
     fun computeFolderStats(ctx: Context, cfg: Prefs.SyncFolder): FolderStats {
         val destId = if (cfg.destChatId == 0L) Td.savedChatId() else cfg.destChatId
@@ -116,7 +158,7 @@ object SyncEngine {
     private val mainHandler = Handler(Looper.getMainLooper())
     private var pendingDebounce: Runnable? = null
 
-    fun addFolder(ctx: Context, treeUri: Uri, destChatId: Long, autoUpload: Boolean = true, uploadExisting: Boolean = true) {
+    fun addFolder(ctx: Context, treeUri: Uri, destChatId: Long, autoUpload: Boolean = true, uploadExisting: Boolean = true, subFolder: String = "") {
         val list = Prefs.syncFolders(ctx)
         val uriStr = treeUri.toString()
         list.removeAll { it.treeUri == uriStr }
@@ -126,7 +168,9 @@ object SyncEngine {
         // uploadExisting=true -> lastSync=0 so every file (existing + new) is scanned;
         // uploadExisting=false -> baseline at now, only files added after this are synced.
         val baseline = if (uploadExisting) 0L else System.currentTimeMillis()
-        list.add(Prefs.SyncFolder(uriStr, label, destChatId, baseline, 0, autoUpload, uploadExisting))
+        val normSub = CloudSubfolderHelper.normalizePath(subFolder.ifBlank { label.substringAfterLast("/") })
+        if (normSub.isNotBlank()) Prefs.addSubFolder(ctx, destChatId, normSub)
+        list.add(Prefs.SyncFolder(uriStr, normSub.ifBlank { label }, destChatId, baseline, 0, autoUpload, uploadExisting, normSub))
         Prefs.saveSyncFolders(ctx, list)
         if (autoUpload) {
             Prefs.setSyncOn(ctx, true)
@@ -302,36 +346,15 @@ object SyncEngine {
             val destId = if (cfg.destChatId == 0L) savedId else cfg.destChatId
             if (destId == 0L) return 0
 
-            val files = mutableListOf<Triple<Uri, Long, Pair<String, Long>>>()
+            val treeFiles = mutableListOf<TreeFile>()
             try {
                 val treeUri = Uri.parse(cfg.treeUri)
-                val root = DocumentsContract.buildChildDocumentsUriUsingTree(
-                    treeUri, DocumentsContract.getTreeDocumentId(treeUri)
-                )
-                ctx.contentResolver.query(
-                    root,
-                    arrayOf(
-                        DocumentsContract.Document.COLUMN_DOCUMENT_ID,
-                        DocumentsContract.Document.COLUMN_LAST_MODIFIED,
-                        DocumentsContract.Document.COLUMN_MIME_TYPE,
-                        DocumentsContract.Document.COLUMN_DISPLAY_NAME,
-                        DocumentsContract.Document.COLUMN_SIZE
-                    ), null, null, null
-                )?.use { c ->
-                    while (c.moveToNext()) {
-                        val id = c.getString(0) ?: continue
-                        val mod = c.getLong(1)
-                        val mime = c.getString(2) ?: ""
-                        val name = c.getString(3) ?: ""
-                        val sz = c.getLong(4)
-                        if (mime == DocumentsContract.Document.MIME_TYPE_DIR) continue
-                        val fileUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, id)
-                        files.add(Triple(fileUri, mod, Pair(name, sz)))
-                    }
-                }
+                walkTreeFiles(ctx, treeUri, DocumentsContract.getTreeDocumentId(treeUri), "", treeFiles, 0)
             } catch (_: Exception) {
                 return 0
             }
+            val files = treeFiles.map { Triple(it.uri, it.mod, Pair(it.name, it.size)) }
+            val relByUri = treeFiles.associate { it.uri.toString() to it.relSub }
 
             val (safeOk, _) = TelegramSafetyGuard.canSendNow(ctx, isAutoSync = true)
             if (!safeOk) return 0
@@ -355,11 +378,21 @@ object SyncEngine {
                 postFolderHeaderBanner(destId, cfg.label, toQueue.size, batchBytes)
             }
 
-            val folderTag = cfg.label.substringAfterLast('/').replace(Regex("[^a-zA-Z0-9_]"), "_").take(28).ifBlank { "Folder" }
-            val syncCaption = "#TC_$folderTag · /${cfg.label}"
+            val targetSub = CloudSubfolderHelper.normalizePath(cfg.subFolder.ifBlank { cfg.label.substringAfterLast("/") })
+            if (targetSub.isNotBlank()) Prefs.addSubFolder(ctx, destId, targetSub)
+            val dirTag = CloudSubfolderHelper.buildDirTag(targetSub)
+            val folderTag = targetSub.replace(Regex("[^a-zA-Z0-9_]"), "_").take(28).ifBlank { "Folder" }
+            val syncCaption = if (dirTag.isNotBlank()) "$dirTag\n#TC_$folderTag" else "#TC_$folderTag · /${cfg.label}"
             var queuedCount = 0
             for ((uri, _, _) in toQueue) {
-                UploadQueue.enqueue(ctx, uri, destId, fromSync = true, caption = syncCaption)
+                val rel = relByUri[uri.toString()].orEmpty()
+                val fullSub = CloudSubfolderHelper.normalizePath(
+                    listOf(targetSub, rel).filter { it.isNotBlank() }.joinToString("/")
+                )
+                if (fullSub.isNotBlank()) Prefs.addSubFolder(ctx, destId, fullSub)
+                val fullDirTag = CloudSubfolderHelper.buildDirTag(fullSub)
+                val fileCap = if (fullDirTag.isNotBlank()) "$fullDirTag\n#TC_$folderTag" else syncCaption
+                UploadQueue.enqueue(ctx, uri, destId, fromSync = true, caption = fileCap)
                 queuedCount++
             }
 

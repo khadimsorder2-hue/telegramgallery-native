@@ -362,7 +362,7 @@
                 android:text="1x"
                 android:textSize="12sp"
                 android:textStyle="bold"
-                android:textColor="@color/white"
+                android:textColor="@color/tb_text_primary"
                 android:layout_marginRight="12dp" />
 
             <ImageButton

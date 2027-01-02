@@ -67,7 +67,7 @@
             android:paddingStart="12dp"
             android:paddingEnd="12dp"
             android:hint="@string/doc_scanner_name_hint"
-            android:textColor="@color/white"
+            android:textColor="@color/tb_text_primary"
             android:textColorHint="#77FFFFFF"
             android:textSize="13.5sp"
             android:singleLine="true" />

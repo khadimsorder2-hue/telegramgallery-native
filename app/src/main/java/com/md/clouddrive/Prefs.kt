@@ -17,6 +17,7 @@ object Prefs {
 
     // ---- keys ----
     const val K_THEME = "theme_mode"              // 0 system, 1 light, 2 dark, 3 amoled black
+    const val K_THEME_VERSION = "theme_version"
     const val K_GRID = "grid_columns"             // 2..5
     const val K_HOME_LAYOUT = "home_layout"       // 0 grid (3/row), 1 list
     const val K_SYNC_ON = "sync_enabled"          // master toggle
@@ -57,7 +58,9 @@ object Prefs {
     const val K_CACHE_TTL_DAYS = "cache_ttl_days"
 
     fun theme(ctx: Context) = sp(ctx).getInt(K_THEME, 2)
-    fun setTheme(ctx: Context, mode: Int) = sp(ctx).edit().putInt(K_THEME, mode).apply()
+    fun setTheme(ctx: Context, mode: Int) = sp(ctx).edit().putInt(K_THEME, mode).putInt(K_THEME_VERSION, themeVersion(ctx) + 1).apply()
+    fun themeVersion(ctx: Context): Int = sp(ctx).getInt(K_THEME_VERSION, 0)
+    fun bumpThemeVersion(ctx: Context) = sp(ctx).edit().putInt(K_THEME_VERSION, themeVersion(ctx) + 1).apply()
     fun isLightTheme(ctx: Context): Boolean {
         val m = theme(ctx)
         if (m == 1) return true
@@ -313,8 +316,54 @@ object Prefs {
 
     fun removeFolder(ctx: Context, chatId: Long) {
         val list = folders(ctx)
+        val removed = list.firstOrNull { it.chatId == chatId }
+        if (removed != null && !removed.isUserCreated) {
+            addRecentRemovedChannel(ctx, removed.chatId, removed.title, removed.emoji != "👥")
+        }
         list.removeAll { it.chatId == chatId }
         saveFolders(ctx, list)
+    }
+
+    private const val K_RECENT_REMOVED = "recent_removed_channels_v372"
+
+    fun addRecentRemovedChannel(ctx: Context, chatId: Long, title: String, isChannel: Boolean) {
+        val arr = try { JSONArray(sp(ctx).getString(K_RECENT_REMOVED, "[]")) } catch (_: Exception) { JSONArray() }
+        val next = JSONArray()
+        next.put(JSONObject().apply {
+            put("chatId", chatId)
+            put("title", title)
+            put("isChannel", isChannel)
+            put("removedAt", System.currentTimeMillis())
+        })
+        for (i in 0 until arr.length()) {
+            val o = arr.optJSONObject(i) ?: continue
+            if (o.optLong("chatId") != chatId && next.length() < 30) next.put(o)
+        }
+        sp(ctx).edit().putString(K_RECENT_REMOVED, next.toString()).apply()
+    }
+
+    fun recentRemovedChannels(ctx: Context): List<Td.JoinedChat> {
+        val arr = try { JSONArray(sp(ctx).getString(K_RECENT_REMOVED, "[]")) } catch (_: Exception) { return emptyList() }
+        val out = ArrayList<Td.JoinedChat>()
+        for (i in 0 until arr.length()) {
+            val o = arr.optJSONObject(i) ?: continue
+            val cid = o.optLong("chatId", 0L)
+            val title = o.optString("title", "").trim()
+            if (cid != 0L && title.isNotEmpty()) {
+                out.add(Td.JoinedChat(cid, title, isChannel = o.optBoolean("isChannel", true), isProtected = false))
+            }
+        }
+        return out
+    }
+
+    fun clearRecentRemovedChannel(ctx: Context, chatId: Long) {
+        val arr = try { JSONArray(sp(ctx).getString(K_RECENT_REMOVED, "[]")) } catch (_: Exception) { return }
+        val next = JSONArray()
+        for (i in 0 until arr.length()) {
+            val o = arr.optJSONObject(i) ?: continue
+            if (o.optLong("chatId") != chatId) next.put(o)
+        }
+        sp(ctx).edit().putString(K_RECENT_REMOVED, next.toString()).apply()
     }
 
     // ---- Sync folder configs (SAF tree uri + destination) ----
@@ -325,7 +374,8 @@ object Prefs {
         val lastSync: Long,
         val lastCount: Int,
         val autoUpload: Boolean = true,
-        val uploadExisting: Boolean = true
+        val uploadExisting: Boolean = true,
+        val subFolder: String = ""
     )
 
     fun syncFolders(ctx: Context): MutableList<SyncFolder> {
@@ -338,7 +388,8 @@ object Prefs {
                     o.getString("treeUri"), o.optString("label", "Folder"),
                     o.optLong("destChatId", 0L), o.optLong("lastSync", 0L),
                     o.optInt("lastCount", 0), o.optBoolean("autoUpload", true),
-                    o.optBoolean("uploadExisting", true)
+                    o.optBoolean("uploadExisting", true),
+                    o.optString("subFolder", "")
                 )
             }
         } catch (_: Exception) { mutableListOf() }
@@ -352,6 +403,7 @@ object Prefs {
             o.put("destChatId", f.destChatId); o.put("lastSync", f.lastSync)
             o.put("lastCount", f.lastCount); o.put("autoUpload", f.autoUpload)
             o.put("uploadExisting", f.uploadExisting)
+            o.put("subFolder", f.subFolder)
             a.put(o)
         }
         sp(ctx).edit().putString(syncKey(ctx), a.toString()).apply()
@@ -560,7 +612,7 @@ object Prefs {
         sp(ctx).getString("accent_color_hex", "#2AABEE") ?: "#2AABEE"
 
     fun setAccentColorHex(ctx: Context, hex: String) =
-        sp(ctx).edit().putString("accent_color_hex", hex).apply()
+        sp(ctx).edit().putString("accent_color_hex", hex).putInt(K_THEME_VERSION, themeVersion(ctx) + 1).apply()
 
     fun lockTimeoutSec(ctx: Context): Int =
         sp(ctx).getInt("lock_timeout_sec", 300)

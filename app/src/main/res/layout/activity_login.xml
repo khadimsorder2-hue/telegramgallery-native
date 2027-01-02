@@ -177,7 +177,7 @@
                     android:inputType="number"
                     android:imeOptions="actionDone"
                     android:letterSpacing="0.15"
-                    android:textColor="@color/white"
+                    android:textColor="@color/tb_text_primary"
                     android:textColorHint="#66FFFFFF"
                     android:textSize="17sp"
                     android:textStyle="bold" />

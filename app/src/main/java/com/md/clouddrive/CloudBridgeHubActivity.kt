@@ -54,8 +54,10 @@ class CloudBridgeHubActivity : AppCompatActivity() {
     private val shareSelected = LinkedHashSet<Long>()
     private lateinit var shareAdapter: HubFileAdapter
 
-    private lateinit var driveStatusTv: TextView
     private lateinit var tbStatusTv: TextView
+    private lateinit var tbPctBadge: TextView
+    private lateinit var tbHeroBar: ProgressBar
+    private lateinit var tbUsageTv: TextView
     private lateinit var syncPane: View
     private lateinit var tbPane: View
     private lateinit var linkPane: View
@@ -106,12 +108,14 @@ class CloudBridgeHubActivity : AppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        ThemeHelper.applyActivitySkin(this)
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_cloud_bridge_hub)
+        ThemeHelper.applyActivitySkin(this)
 
-        driveStatusTv = findViewById(R.id.hubDriveStatus)
         tbStatusTv = findViewById(R.id.hubTeraBoxStatus)
+        tbPctBadge = findViewById(R.id.hubTbPctBadge)
+        tbHeroBar = findViewById(R.id.hubTbHeroBar)
+        tbUsageTv = findViewById(R.id.hubTbUsageTv)
         syncPane = findViewById(R.id.hubSyncPane)
         tbPane = findViewById(R.id.hubTeraBoxPane)
         linkPane = findViewById(R.id.hubLinkPane)
@@ -142,17 +146,12 @@ class CloudBridgeHubActivity : AppCompatActivity() {
             refreshCloudStatuses()
             if (activeTab == 1 && TeraBoxClient.isConnected(this)) loadTeraBoxDir(currentTbDir)
         }
-
-        findViewById<View>(R.id.hubCardDrive).setOnClickListener { GoogleDriveActivity.open(this) }
         findViewById<View>(R.id.hubCardTeraBox).setOnClickListener {
             if (TeraBoxClient.isConnected(this)) {
                 showTeraBoxAccountOptions()
             } else {
                 tbLoginLauncher.launch(Intent(this, TeraBoxWebLoginActivity::class.java))
             }
-        }
-        findViewById<View>(R.id.hubCardTelegram).setOnClickListener {
-            PremiumToast.make(this, "Telegram Cloud & Saved Messages ready", Toast.LENGTH_SHORT).show()
         }
 
         tabSyncBtn.setOnClickListener { switchTab(0) }
@@ -166,11 +165,9 @@ class CloudBridgeHubActivity : AppCompatActivity() {
         modeMoveBtn.setOnClickListener { moveMode = true; renderModePills() }
 
         findViewById<View>(R.id.hubRouteTbWhole).setOnClickListener { startWholeTeraBoxSync() }
-        findViewById<View>(R.id.hubRouteDriveTg).setOnClickListener { GoogleDriveActivity.open(this) }
         findViewById<View>(R.id.hubRouteDualPane).setOnClickListener { DualPaneTransferActivity.open(this) }
         findViewById<View>(R.id.hubRouteLinkQuick).setOnClickListener { switchTab(2) }
         findViewById<View>(R.id.hubRouteTgToTb)?.setOnClickListener { startTelegramToTeraBoxFlow() }
-        findViewById<View>(R.id.hubRouteDriveTbCross)?.setOnClickListener { startDriveTeraBoxCrossFlow() }
 
         // TeraBox Recycler (Premium 3-Column Visual Gallery by default!)
         applyTbLayoutMode()
@@ -219,7 +216,7 @@ class CloudBridgeHubActivity : AppCompatActivity() {
 
         // Link Recycler
         linkRecycler.layoutManager = LinearLayoutManager(this)
-        shareAdapter = HubFileAdapter(ArrayList(), shareSelected, isGrid = false, onOpen = { item ->
+        shareAdapter = HubFileAdapter(ArrayList(), shareSelected, isGrid = false, allowRemoteActions = false, onOpen = { item ->
             openTeraBoxItem(item)
         }, onToggleSelect = { item ->
             if (!shareSelected.add(item.fsId)) shareSelected.remove(item.fsId)
@@ -267,23 +264,38 @@ class CloudBridgeHubActivity : AppCompatActivity() {
     }
 
     private fun refreshCloudStatuses() {
-        driveStatusTv.text = if (GoogleDriveClient.isConnected(this)) {
-            GoogleDriveClient.savedEmail(this).ifBlank { "Connected" }
-        } else {
-            "Tap to connect"
+        fun paintHero() {
+            if (TeraBoxClient.isConnected(this)) {
+                val used = TeraBoxClient.savedUsedBytes(this)
+                val total = TeraBoxClient.savedTotalBytes(this)
+                val hostLabel = TeraBoxClient.activeHost(this).removePrefix("https://www.").removePrefix("https://")
+                tbStatusTv.text = "● ${TeraBoxClient.savedUserName(this)} · $hostLabel"
+                if (total > 0L) {
+                    val pct = ((used * 100L) / total).toInt().coerceIn(0, 100)
+                    val free = (total - used).coerceAtLeast(0L)
+                    tbPctBadge.text = "$pct%"
+                    tbHeroBar.progress = pct
+                    tbUsageTv.text = "${Media.formatBytes(used)} / ${Media.formatBytes(total)} · ${Media.formatBytes(free)} free"
+                } else {
+                    tbPctBadge.text = "LIVE"
+                    tbHeroBar.progress = 0
+                    tbUsageTv.text = TeraBoxClient.savedQuotaSummary(this)
+                }
+            } else {
+                tbStatusTv.text = "Tap to sign in (multi-mirror)"
+                tbPctBadge.text = "Connect"
+                tbHeroBar.progress = 0
+                tbUsageTv.text = "1024 GB Free Tier · Ad-Free"
+            }
         }
+        paintHero()
         if (TeraBoxClient.isConnected(this)) {
-            tbStatusTv.text = TeraBoxClient.savedQuotaSummary(this)
             io.execute {
                 TeraBoxClient.fetchQuotaAndUser(this)
                 runOnUiThread {
-                    if (!isFinishing && !isDestroyed) {
-                        tbStatusTv.text = TeraBoxClient.savedQuotaSummary(this)
-                    }
+                    if (!isFinishing && !isDestroyed) paintHero()
                 }
             }
-        } else {
-            tbStatusTv.text = "Sign in w/ Google"
         }
     }
 
@@ -314,18 +326,22 @@ class CloudBridgeHubActivity : AppCompatActivity() {
         tbPane.visibility = if (tab == 1) View.VISIBLE else View.GONE
         linkPane.visibility = if (tab == 2) View.VISIBLE else View.GONE
 
-        val primary = getColor(R.color.primary)
+        val white = android.graphics.Color.WHITE
         val muted = getColor(R.color.text_secondary_dark)
-        tabSyncBtn.setTextColor(if (tab == 0) primary else muted)
-        tabTbBtn.setTextColor(if (tab == 1) primary else muted)
-        tabLinkBtn.setTextColor(if (tab == 2) primary else muted)
+        val buttons = listOf(tabSyncBtn, tabTbBtn, tabLinkBtn)
+        buttons.forEachIndexed { idx, btn ->
+            btn.setBackgroundResource(if (idx == tab) R.drawable.bg_tb_pill_active else R.drawable.bg_tb_pill_idle)
+            btn.setTextColor(if (idx == tab) white else muted)
+        }
     }
 
     private fun renderModePills() {
-        val primary = getColor(R.color.primary)
+        val white = android.graphics.Color.WHITE
         val muted = getColor(R.color.text_secondary_dark)
-        modeCopyBtn.setTextColor(if (!moveMode) primary else muted)
-        modeMoveBtn.setTextColor(if (moveMode) android.graphics.Color.parseColor("#F59E0B") else muted)
+        modeCopyBtn.setBackgroundResource(if (!moveMode) R.drawable.bg_tb_pill_active else R.drawable.bg_tb_pill_idle)
+        modeCopyBtn.setTextColor(if (!moveMode) white else muted)
+        modeMoveBtn.setBackgroundResource(if (moveMode) R.drawable.bg_tb_pill_active else R.drawable.bg_tb_pill_idle)
+        modeMoveBtn.setTextColor(if (moveMode) white else muted)
     }
 
     private fun loadTeraBoxDir(dir: String) {
@@ -380,27 +396,6 @@ class CloudBridgeHubActivity : AppCompatActivity() {
         }
     }
 
-    private fun startDriveTeraBoxCrossFlow() {
-        if (!GoogleDriveClient.isConnected(this)) {
-            GoogleDriveActivity.open(this)
-            return
-        }
-        if (!TeraBoxClient.isConnected(this)) {
-            tbLoginLauncher.launch(Intent(this, TeraBoxWebLoginActivity::class.java))
-            return
-        }
-        val opts = listOf(
-            PremiumSheet.OptionItem("Google Drive → TeraBox", if (moveMode) "Move whole Drive into /From_GoogleDrive" else "Copy whole Drive into /From_GoogleDrive", "☁️"),
-            PremiumSheet.OptionItem("TeraBox → Google Drive", if (moveMode) "Move whole TeraBox into From_TeraBox" else "Copy whole TeraBox into From_TeraBox", "📦")
-        )
-        PremiumSheet.showOptions(this, "Direct Cross-Cloud Transfer", if (moveMode) "Mode: MOVE" else "Mode: COPY", "🔄", opts) { idx ->
-            if (idx == 0) {
-                TeraBoxClient.TransferEngine.startDriveToTeraBox(this, "From_GoogleDrive", moveMode)
-            } else {
-                TeraBoxClient.TransferEngine.startTeraBoxToDrive(this, "From_TeraBox", moveMode)
-            }
-        }
-    }
 
     private fun startWholeTeraBoxSync() {
         if (!TeraBoxClient.isConnected(this)) {
@@ -615,6 +610,21 @@ class CloudBridgeHubActivity : AppCompatActivity() {
         }
     }
 
+    private fun showShareItemOptions(item: TeraBoxClient.TbItem) {
+        val opts = listOf(
+            PremiumSheet.OptionItem("Open / Preview", "Stream video or preview file ad-free", "👁️"),
+            PremiumSheet.OptionItem("Copy → Telegram Saved", "Save into /TeraBox_Fetched", "✈️")
+        )
+        PremiumSheet.showOptions(this, item.name, Media.formatBytes(item.size), "🔗", opts) { idx ->
+            when (idx) {
+                0 -> openTeraBoxItem(item)
+                1 -> pickTargetChannelAndRun("TeraBox_Fetched") { chatId, targetSub ->
+                    TeraBoxClient.TransferEngine.startShareItemsToTelegram(this, listOf(item), chatId, targetSub)
+                }
+            }
+        }
+    }
+
     override fun onBackPressed() {
         if (activeTab == 1 && currentTbDir != "/") {
             val parent = currentTbDir.trimEnd('/').substringBeforeLast('/', "")
@@ -665,8 +675,14 @@ class CloudBridgeHubActivity : AppCompatActivity() {
             val dir = File(cacheDir, "tb_preview_cache").apply { mkdirs() }
             val safe = item.name.replace(Regex("[\\\\/:*?\"<>|]"), "_")
             val outFile = File(dir, "${item.fsId}_$safe")
-            val ok = if (outFile.exists() && outFile.length() > 0L) true
+            var ok = if (outFile.exists() && outFile.length() > 0L) true
             else TeraBoxClient.downloadToFile(this, dlink, outFile, cancelled) { _, _, _ -> }
+            if (!ok && item.dlink.isNotBlank() && item.fsId != 0L) {
+                val fresh = TeraBoxClient.fetchDownloadLink(this, item.fsId).orEmpty()
+                if (fresh.isNotBlank() && fresh != dlink) {
+                    ok = TeraBoxClient.downloadToFile(this, fresh, outFile, cancelled) { _, _, _ -> }
+                }
+            }
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 if (!ok) {
@@ -701,7 +717,8 @@ class CloudBridgeHubActivity : AppCompatActivity() {
         private val selectedIds: MutableSet<Long>,
         private val isGrid: Boolean,
         private val onOpen: (TeraBoxClient.TbItem) -> Unit,
-        private val onToggleSelect: (TeraBoxClient.TbItem) -> Unit
+        private val onToggleSelect: (TeraBoxClient.TbItem) -> Unit,
+        private val allowRemoteActions: Boolean = true
     ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
 
         inner class ListVH(v: View) : RecyclerView.ViewHolder(v) {
@@ -769,6 +786,8 @@ class CloudBridgeHubActivity : AppCompatActivity() {
                         .centerCrop()
                         .into(holder.thumb)
                 } else {
+                    Glide.with(this@CloudBridgeHubActivity).clear(holder.thumb)
+                    holder.thumb.setImageDrawable(null)
                     holder.thumb.visibility = View.GONE
                     holder.emoji.visibility = View.VISIBLE
                     holder.emoji.text = emojiFor(it)
@@ -784,7 +803,7 @@ class CloudBridgeHubActivity : AppCompatActivity() {
                 }
                 holder.itemView.setOnLongClickListener { v ->
                     v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                    showTeraBoxItemOptions(it)
+                    if (allowRemoteActions) showTeraBoxItemOptions(it) else showShareItemOptions(it)
                     true
                 }
             } else {
@@ -808,7 +827,7 @@ class CloudBridgeHubActivity : AppCompatActivity() {
                 }
                 h.itemView.setOnLongClickListener { v ->
                     v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                    showTeraBoxItemOptions(it)
+                    if (allowRemoteActions) showTeraBoxItemOptions(it) else showShareItemOptions(it)
                     true
                 }
             }

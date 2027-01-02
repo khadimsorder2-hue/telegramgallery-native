@@ -36,7 +36,7 @@
             android:layout_height="wrap_content"
             android:maxLines="1"
             android:ellipsize="end"
-            android:textColor="@color/text_primary_dark"
+            android:textColor="@color/tb_text_primary"
             android:textSize="13.5sp"
             android:textStyle="bold" />
 
@@ -47,7 +47,7 @@
             android:layout_marginTop="2dp"
             android:maxLines="1"
             android:ellipsize="end"
-            android:textColor="@color/text_secondary_dark"
+            android:textColor="@color/tb_text_secondary"
             android:textSize="11sp" />
     </LinearLayout>
 

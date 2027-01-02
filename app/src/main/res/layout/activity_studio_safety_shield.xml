@@ -121,7 +121,7 @@
                 android:layout_marginTop="10dp"
                 android:gravity="center"
                 android:text="Reset Cooldown / Clear Emergency Stop"
-                android:textColor="#FCA5A5"
+                android:textColor="@color/error"
                 android:textSize="13sp"
                 android:textStyle="bold"
                 android:background="@drawable/bg_surface_card"
@@ -177,7 +177,7 @@
                     android:layout_height="1dp"
                     android:layout_marginTop="14dp"
                     android:layout_marginBottom="14dp"
-                    android:background="#1E2A3B" />
+                    android:background="@color/m3_surface_tonal" />
 
                 <LinearLayout
                     android:layout_width="match_parent"

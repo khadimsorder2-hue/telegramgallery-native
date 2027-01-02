@@ -1627,9 +1627,6 @@ class ViewerActivity : AppCompatActivity() {
         activeAudioHolder = audioHolder
 
         if (videoHolder != null) {
-            // Orientation is dictated by the video's own aspect ratio (locked):
-            // portrait stays portrait, wide videos flip to landscape. No free
-            // sensor rotation and no manual rotate — see onVideoSizeChanged.
             requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
             videoHolder.playerView.player = player
             applyOrientationResizeMode(videoHolder.playerView)
@@ -1661,8 +1658,7 @@ class ViewerActivity : AppCompatActivity() {
         player.addListener(object : Player.Listener {
             override fun onVideoSizeChanged(videoSize: androidx.media3.common.VideoSize) {
                 if (videoSize.width > 0 && videoSize.height > 0) {
-                    // Lock to the video's own ratio: wide video -> landscape,
-                    // tall/square video -> portrait. Fixed orientation, sensor ignored.
+                    // Lock to the video's own ratio: wide -> landscape, tall -> portrait
                     requestedOrientation = if (videoSize.width > videoSize.height)
                         ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
                     else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT

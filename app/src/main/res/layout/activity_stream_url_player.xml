@@ -34,7 +34,7 @@
         android:paddingEnd="16dp"
         android:paddingTop="8dp"
         android:paddingBottom="8dp"
-        android:background="@drawable/bg_pill_dark"
+        android:background="@drawable/bg_viewer_loading_chip"
         android:textColor="@color/white"
         android:textSize="14sp"
         android:textStyle="bold"

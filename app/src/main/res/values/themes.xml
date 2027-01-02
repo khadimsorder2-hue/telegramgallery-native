@@ -3,15 +3,27 @@
     <style name="Theme.TeleCloud" parent="Theme.Material3.DayNight.NoActionBar">
         <item name="colorPrimary">@color/primary</item>
         <item name="colorOnPrimary">@color/white</item>
-        <item name="colorSecondary">@color/accent</item>
-        <item name="colorOnSecondary">@color/black</item>
-        <item name="colorPrimaryContainer">@color/primary_light</item>
+        <item name="colorPrimaryContainer">@color/m3_container_blue</item>
         <item name="colorOnPrimaryContainer">@color/primary_dark</item>
+        <item name="colorSecondary">@color/accent</item>
+        <item name="colorOnSecondary">@color/white</item>
+        <item name="colorSecondaryContainer">@color/m3_container_mint</item>
+        <item name="colorOnSecondaryContainer">#00695C</item>
+        <item name="colorTertiary">#7C4DFF</item>
+        <item name="colorOnTertiary">@color/white</item>
+        <item name="colorTertiaryContainer">@color/m3_container_violet</item>
+        <item name="colorOnTertiaryContainer">#4527A0</item>
+        <item name="colorSurface">@color/app_bg</item>
+        <item name="colorOnSurface">@color/tb_text_primary</item>
+        <item name="colorSurfaceVariant">@color/m3_surface_tonal</item>
+        <item name="colorOnSurfaceVariant">@color/tb_text_secondary</item>
+        <item name="colorOutline">@color/m3_outline_soft</item>
+        <item name="android:colorBackground">@color/app_bg</item>
         <item name="android:statusBarColor">@color/app_bg</item>
-        <item name="android:navigationBarColor">@color/app_bg</item>
+        <item name="android:navigationBarColor">@color/sheet_nav_bg</item>
         <item name="android:windowBackground">@color/app_bg</item>
-        <item name="android:textColorPrimary">@color/text_primary_dark</item>
-        <item name="android:textColorSecondary">@color/text_secondary_dark</item>
+        <item name="android:textColorPrimary">@color/text_primary_light</item>
+        <item name="android:textColorSecondary">@color/text_secondary_light</item>
         <item name="android:windowAnimationStyle">@style/WindowAnimation.TeleCloud</item>
     </style>
 
@@ -24,8 +36,9 @@
 
     <style name="Theme.TeleCloud.Light" parent="Theme.TeleCloud">
         <item name="android:statusBarColor">@color/bg_light</item>
-        <item name="android:navigationBarColor">@color/bg_light</item>
+        <item name="android:navigationBarColor">@color/surface_light</item>
         <item name="android:windowBackground">@color/bg_light</item>
+        <item name="android:colorBackground">@color/bg_light</item>
         <item name="android:textColorPrimary">@color/text_primary_light</item>
         <item name="android:textColorSecondary">@color/text_secondary_light</item>
     </style>
@@ -35,12 +48,18 @@
     </style>
 
     <style name="Theme.TeleCloud.Black" parent="Theme.TeleCloud">
+        <item name="colorSurface">@android:color/black</item>
+        <item name="colorOnSurface">@color/text_primary_dark</item>
+        <item name="colorSurfaceVariant">#0E0E0E</item>
+        <item name="colorOnSurfaceVariant">@color/text_secondary_dark</item>
+        <item name="android:colorBackground">@android:color/black</item>
         <item name="android:windowBackground">@android:color/black</item>
         <item name="android:statusBarColor">@android:color/black</item>
         <item name="android:navigationBarColor">@android:color/black</item>
+        <item name="android:textColorPrimary">@color/text_primary_dark</item>
+        <item name="android:textColorSecondary">@color/text_secondary_dark</item>
     </style>
 
-    <!-- Premium text styles -->
     <style name="TextAppearance.TeleCloud.Headline" parent="TextAppearance.Material3.HeadlineMedium">
         <item name="android:textSize">26sp</item>
         <item name="android:textStyle">bold</item>
@@ -93,4 +112,3 @@
         <item name="backgroundTint">@android:color/transparent</item>
     </style>
 </resources>
-

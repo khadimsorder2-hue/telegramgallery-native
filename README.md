@@ -1,6 +1,23 @@
-# TeleCloud (Native) — v36.8
+# TeleCloud (Native) — v37.8
 
 100% native Android — Telegram TDLib only, no WebView. Your Telegram account becomes a personal cloud drive.
+
+## What's new in v37.8
+
+### Motion & polish
+- MotionHelper — unified transition/motion engine across screens
+
+### Changes
+- Google Drive integration removed (back to pure Telegram cloud)
+
+### Carried over (from 36.8 / 35.6)
+- Repaired broken source drop: subfolder engine, proxy list API
+  (AddedProxies), WifiShare helpers, split-APK installer compile fixes
+- Video orientation locked to the video's own aspect ratio
+- Telegram-style date-grouped gallery in every sort order
+- Per-account cloud & sync folders
+- A+/A− and Find in top ⋮ options menus
+- All viewers follow the Home theme (light / dark / AMOLED)
 
 ## What's new in v36.8
 

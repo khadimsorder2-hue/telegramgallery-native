@@ -7,36 +7,56 @@ import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
 import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
-import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.ProgressBar
 import android.widget.TextView
-import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.recyclerview.widget.RecyclerView
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.floatingactionbutton.FloatingActionButton
 
 /**
- * Lightweight native Dark / Light Theme engine (v34.5).
- * Keeps full-screen media viewers black while cleanly adapting all app screens,
- * cards, toolbars, inputs, floating nav, and RecyclerView items in Light Mode.
+ * Bidirectional Material 3 Theme Engine (v37.4):
+ * - Light Mode: Vibrant Material 3 Colorful palette (luminous #F0F4FF canvas, soft sky/violet/mint/amber tonal surfaces).
+ * - Dark Mode: Deep slate #0B111A canvas with crisp elevated #151D2A cards and full light-to-dark normalization.
+ * - AMOLED Black Mode: True #000000 black with subtle #0E0E0E elevated cards.
  */
 object ThemeHelper {
 
-    const val BG_LIGHT = 0xFFF4F7FB.toInt()
+    // Material 3 Colorful Light palette
+    const val BG_LIGHT = 0xFFF0F4FF.toInt()
     const val SURFACE_LIGHT = 0xFFFFFFFF.toInt()
-    const val SURFACE_TONAL_LIGHT = 0xFFE9EFF7.toInt()
-    const val BORDER_LIGHT = 0xFFDCE4EF.toInt()
+    const val SURFACE_TONAL_LIGHT = 0xFFE4ECFA.toInt()
+    const val BORDER_LIGHT = 0xFFD4E0F5.toInt()
     const val TEXT_PRIMARY_LIGHT = 0xFF0F172A.toInt()
-    const val TEXT_SECONDARY_LIGHT = 0xFF475569.toInt()
+    const val TEXT_SECONDARY_LIGHT = 0xFF43536B.toInt()
     const val ICON_LIGHT = 0xFF1E293B.toInt()
 
-    private val ATTACH_HOOK_TAG = "tc_light_rv_hook".hashCode()
+    // Material 3 Colorful tonal container washes (Light)
+    private val M3_LIGHT_CONTAINERS = intArrayOf(
+        0xFFDDF2FF.toInt(), // Sky
+        0xFFECE6FF.toInt(), // Violet
+        0xFFD7F7EE.toInt(), // Mint
+        0xFFFFF1D6.toInt(), // Amber
+        0xFFFFE4EC.toInt()  // Rose
+    )
+
+    // Dark palette
+    const val BG_DARK = 0xFF0B111A.toInt()
+    const val SURFACE_DARK = 0xFF151D2A.toInt()
+    const val SURFACE_TONAL_DARK = 0xFF131E2E.toInt()
+    const val BORDER_DARK = 0xFF1E2E44.toInt()
+    const val TEXT_PRIMARY_DARK = 0xFFF4F7FB.toInt()
+    const val TEXT_SECONDARY_DARK = 0xFF94A3B8.toInt()
+    const val ICON_DARK = 0xFFE2E8F0.toInt()
+
+    private val ATTACH_HOOK_TAG = "tc_theme_rv_hook".hashCode()
 
     // Only brand/scan screens stay dark; every viewer now follows the same
     // theme (light / dark / AMOLED) as Home for a consistent look.
@@ -51,18 +71,26 @@ object ThemeHelper {
         0xFF0A1018.toInt(),
         0xFF0B121B.toInt(),
         0xFF0E1621.toInt(),
+        0xFF0E1623.toInt(),
         0xFF101A26.toInt(),
+        0xFF111827.toInt(),
         0xFF111B27.toInt(),
         0xFF121A26.toInt(),
         0xFF121C28.toInt(),
+        0xFF14202E.toInt(),
         0xFF151D2A.toInt(),
         0xFF15202B.toInt(),
         0xFF182330.toInt(),
         0xFF1A2433.toInt(),
+        0xFF1A2639.toInt(),
+        0xFF1C2636.toInt(),
+        0xFF1E2A3B.toInt(),
         0xFF000000.toInt()
     )
 
     fun isLight(ctx: Context): Boolean = Prefs.isLightTheme(ctx)
+
+    fun isAmoled(ctx: Context): Boolean = Prefs.theme(ctx) == 3
 
     fun accentColor(ctx: Context): Int {
         val hex = Prefs.accentColorHex(ctx)
@@ -70,25 +98,35 @@ object ThemeHelper {
             return try {
                 androidx.core.content.ContextCompat.getColor(ctx, android.R.color.system_accent1_500)
             } catch (_: Exception) {
-                0xFF2AABEE.toInt()
+                0xFF1E88E5.toInt()
             }
         }
         return try {
             Color.parseColor(hex)
         } catch (_: Exception) {
-            0xFF2AABEE.toInt()
+            0xFF1E88E5.toInt()
         }
     }
 
     fun applyLightToDialog(ctx: Context, root: View?) {
-        if (root == null || !isLight(ctx)) return
+        if (root == null) return
         val d = ctx.resources.displayMetrics.density
-        root.background = GradientDrawable().apply {
-            shape = GradientDrawable.RECTANGLE
-            setColor(SURFACE_LIGHT)
-            cornerRadii = floatArrayOf(24f * d, 24f * d, 24f * d, 24f * d, 0f, 0f, 0f, 0f)
+        if (isLight(ctx)) {
+            root.background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                setColor(SURFACE_LIGHT)
+                cornerRadii = floatArrayOf(26f * d, 26f * d, 26f * d, 26f * d, 0f, 0f, 0f, 0f)
+            }
+            applyLightTree(root, onAccentSurface = false)
+        } else {
+            val bg = if (isAmoled(ctx)) 0xFF0A0A0A.toInt() else 0xFF111B27.toInt()
+            root.background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                setColor(bg)
+                cornerRadii = floatArrayOf(26f * d, 26f * d, 26f * d, 26f * d, 0f, 0f, 0f, 0f)
+            }
+            if (isAmoled(ctx)) applyAmoledTree(root) else applyDarkTree(root, onAccentSurface = false)
         }
-        applyLightTree(root, onAccentSurface = false)
     }
 
     fun applyNightMode(ctx: Context) {
@@ -116,7 +154,7 @@ object ThemeHelper {
             ctrl.isAppearanceLightStatusBars = true
             ctrl.isAppearanceLightNavigationBars = true
         } else {
-            val darkBg = if (Prefs.theme(activity) == 3) Color.BLACK else 0xFF0B111A.toInt()
+            val darkBg = if (isAmoled(activity)) Color.BLACK else BG_DARK
             w.statusBarColor = darkBg
             w.navigationBarColor = darkBg
             ctrl.isAppearanceLightStatusBars = false
@@ -124,34 +162,184 @@ object ThemeHelper {
         }
     }
 
-    fun isAmoled(ctx: Context): Boolean = Prefs.theme(ctx) == 3
-
     fun applyActivitySkin(activity: Activity) {
         if (isAlwaysDarkActivity(activity)) return
         applySystemBars(activity)
         val content = activity.findViewById<View>(android.R.id.content) ?: return
+        MotionHelper.attachInteractiveTree(content)
         val accent = accentColor(activity)
-        applyAccentToTree(content, accent, isLight(activity))
-        if (isAmoled(activity)) {
-            content.setBackgroundColor(Color.BLACK)
-            applyAmoledTree(content)
-            return
+        val light = isLight(activity)
+        applyAccentToTree(content, accent, light)
+        when {
+            isAmoled(activity) -> {
+                content.setBackgroundColor(Color.BLACK)
+                applyAmoledTree(content)
+            }
+            light -> {
+                content.setBackgroundColor(BG_LIGHT)
+                applyLightTree(content, onAccentSurface = false)
+            }
+            else -> {
+                content.setBackgroundColor(BG_DARK)
+                applyDarkTree(content, onAccentSurface = false)
+            }
         }
-        if (!isLight(activity)) return
-        content.setBackgroundColor(BG_LIGHT)
-        applyLightTree(content, onAccentSurface = false)
+    }
+
+    private fun isDarkColorValue(c: Int): Boolean {
+        if (DARK_BG_COLORS.contains(c)) return true
+        if (Color.alpha(c) < 180) return false
+        val r = Color.red(c)
+        val g = Color.green(c)
+        val b = Color.blue(c)
+        return r <= 44 && g <= 54 && b <= 82
+    }
+
+    private fun isNeutralLightColor(c: Int): Boolean {
+        if (Color.alpha(c) < 200) return false
+        if (isSaturatedColor(c)) return false
+        return luminance(c) > 0.78
     }
 
     private fun applyAmoledTree(view: View?) {
         if (view == null) return
-        val bg = view.background
-        if (bg is ColorDrawable && DARK_BG_COLORS.contains(bg.color)) {
-            view.setBackgroundColor(Color.BLACK)
-        }
-        if (view is ViewGroup) {
-            for (i in 0 until view.childCount) {
-                applyAmoledTree(view.getChildAt(i))
+        if (view.id == R.id.fabGlassBackdrop) return
+        val idName = safeIdName(view)
+        val lower = idName.lowercase()
+        val isAccent = view is FloatingActionButton || isColoredActionOrBadge(idName, view)
+        if (!isAccent) {
+            val isCard = lower.contains("card") || lower.contains("hero") || lower.contains("dock") ||
+                lower.contains("row") || lower.contains("panel") || lower.contains("sheet") ||
+                lower.contains("floatingnav")
+            val targetColor = if (isCard) 0xFF0E0E0E.toInt() else Color.BLACK
+            when (val bg = view.background) {
+                is ColorDrawable -> {
+                    if (isDarkColorValue(bg.color) || isNeutralLightColor(bg.color)) {
+                        view.setBackgroundColor(targetColor)
+                    }
+                }
+                is GradientDrawable -> {
+                    val c = try { bg.color?.defaultColor } catch (_: Exception) { null }
+                    val colors = try { bg.colors } catch (_: Exception) { null }
+                    val isDarkOrLightGrad = colors != null && colors.isNotEmpty() &&
+                        colors.all { isDarkColorValue(it) || isNeutralLightColor(it) }
+                    val isDarkOrLightSolid = c != null && (isDarkColorValue(c) || isNeutralLightColor(c))
+                    if (isDarkOrLightGrad || isDarkOrLightSolid) {
+                        val mutated = bg.mutate() as? GradientDrawable
+                        if (mutated != null) {
+                            if (isDarkOrLightGrad) mutated.colors = intArrayOf(targetColor, targetColor)
+                            else mutated.setColor(targetColor)
+                        }
+                    }
+                }
             }
+            if (view is MaterialCardView) {
+                val bg = view.cardBackgroundColor.defaultColor
+                if (bg != Color.TRANSPARENT && !isSaturatedColor(bg)) {
+                    view.setCardBackgroundColor(0xFF0E0E0E.toInt())
+                }
+            }
+            if (view is TextView && !isSaturatedColor(view.currentTextColor) && luminance(view.currentTextColor) < 0.25) {
+                view.setTextColor(TEXT_PRIMARY_DARK)
+            }
+            if (view is ImageView && !isThumbnailOrPhoto(idName)) {
+                val tint = view.imageTintList?.defaultColor
+                if (tint != null && !isSaturatedColor(tint) && luminance(tint) < 0.25) {
+                    view.imageTintList = ColorStateList.valueOf(ICON_DARK)
+                }
+            }
+        }
+        hookRecyclerView(view)
+        if (view is ViewGroup && !isAccent) {
+            for (i in 0 until view.childCount) applyAmoledTree(view.getChildAt(i))
+        }
+    }
+
+    /**
+     * Dark Mode normalizer: guarantees zero stray light cards, pills, or dark-on-dark text
+     * even when switching back from Light Mode or binding un-themed views.
+     */
+    private fun applyDarkTree(view: View?, onAccentSurface: Boolean) {
+        if (view == null) return
+        if (view.id == R.id.fabGlassBackdrop) return
+        val idName = safeIdName(view)
+        val lower = idName.lowercase()
+        val isAccent = view is FloatingActionButton || isColoredActionOrBadge(idName, view)
+        val childOnAccent = onAccentSurface || isAccent
+
+        if (!isAccent) {
+            val isCard = lower.contains("card") || lower.contains("hero") || lower.contains("dock") ||
+                lower.contains("row") || lower.contains("panel") || lower.contains("sheet") ||
+                lower.contains("floatingnav")
+            val targetColor = if (isCard) SURFACE_DARK else BG_DARK
+            when (val bg = view.background) {
+                is ColorDrawable -> {
+                    if (isNeutralLightColor(bg.color)) view.setBackgroundColor(targetColor)
+                }
+                is GradientDrawable -> {
+                    val c = try { bg.color?.defaultColor } catch (_: Exception) { null }
+                    val colors = try { bg.colors } catch (_: Exception) { null }
+                    val isLightGrad = colors != null && colors.isNotEmpty() && colors.all { isNeutralLightColor(it) }
+                    val isLightSolid = c != null && isNeutralLightColor(c)
+                    if (isLightGrad || isLightSolid) {
+                        val mutated = bg.mutate() as? GradientDrawable
+                        if (mutated != null) {
+                            if (isLightGrad) mutated.colors = intArrayOf(targetColor, targetColor)
+                            else mutated.setColor(targetColor)
+                            if (isCard) mutated.setStroke(
+                                (view.resources.displayMetrics.density * 1f).toInt().coerceAtLeast(1),
+                                BORDER_DARK
+                            )
+                        }
+                    }
+                }
+            }
+            if (view is MaterialCardView) {
+                val bg = view.cardBackgroundColor.defaultColor
+                if (bg != Color.TRANSPARENT && isNeutralLightColor(bg)) {
+                    view.setCardBackgroundColor(SURFACE_DARK)
+                    if (view.strokeWidth > 0) view.strokeColor = BORDER_DARK
+                }
+            }
+        }
+
+        if (view is TextView && !childOnAccent) {
+            val c = view.currentTextColor
+            val alpha = Color.alpha(c)
+            if (alpha > 0 && !isSaturatedColor(c) && luminance(c) < 0.28) {
+                view.setTextColor(if (alpha >= 220) TEXT_PRIMARY_DARK else TEXT_SECONDARY_DARK)
+            }
+            if (view is EditText && luminance(view.currentHintTextColor) < 0.35) {
+                view.setHintTextColor(TEXT_SECONDARY_DARK)
+            }
+        }
+
+        if (view is ImageView && !childOnAccent && !isThumbnailOrPhoto(idName)) {
+            val tint = view.imageTintList?.defaultColor
+            if (tint != null && !isSaturatedColor(tint) && luminance(tint) < 0.28) {
+                view.imageTintList = ColorStateList.valueOf(ICON_DARK)
+            }
+        }
+
+        hookRecyclerView(view)
+        if (view is ViewGroup) {
+            for (i in 0 until view.childCount) applyDarkTree(view.getChildAt(i), childOnAccent)
+        }
+    }
+
+    private fun hookRecyclerView(view: View) {
+        if (view is RecyclerView && view.getTag(ATTACH_HOOK_TAG) != true) {
+            view.setTag(ATTACH_HOOK_TAG, true)
+            view.addOnChildAttachStateChangeListener(object : RecyclerView.OnChildAttachStateChangeListener {
+                override fun onChildViewAttachedToWindow(child: View) {
+                    when {
+                        isAmoled(child.context) -> applyAmoledTree(child)
+                        isLight(child.context) -> applyLightTree(child, onAccentSurface = false)
+                        else -> applyDarkTree(child, onAccentSurface = false)
+                    }
+                }
+                override fun onChildViewDetachedFromWindow(child: View) {}
+            })
         }
     }
 
@@ -160,7 +348,7 @@ object ThemeHelper {
         when (view) {
             is FloatingActionButton -> view.backgroundTintList = ColorStateList.valueOf(accent)
             is SwipeRefreshLayout -> {
-                view.setColorSchemeColors(accent, 0xFF00D4A8.toInt())
+                view.setColorSchemeColors(accent, 0xFF00BFA5.toInt(), 0xFF7C4DFF.toInt())
                 view.setProgressBackgroundColorSchemeColor(if (light) SURFACE_LIGHT else 0xFF121C2A.toInt())
             }
             is ProgressBar -> {
@@ -184,41 +372,23 @@ object ThemeHelper {
         val density = view.resources.displayMetrics.density
         val idName = safeIdName(view)
 
-        // Never invert colors inside FAB, colored accent buttons, badges, or icon squircles
-        val isAccentContainer = view is FloatingActionButton ||
-            isColoredActionOrBadge(idName, view)
-
+        val isAccentContainer = view is FloatingActionButton || isColoredActionOrBadge(idName, view)
         val childOnAccent = onAccentSurface || isAccentContainer
 
-        // 1. Background adaptation
         if (!isAccentContainer) {
             adaptBackground(view, idName, density)
         }
 
-        // 2. Text adaptation
         if (view is TextView && !childOnAccent) {
-            adaptTextColors(view, idName)
+            adaptTextColors(view)
         }
 
-        // 3. Icon tint adaptation
         if (view is ImageView && !childOnAccent && !isThumbnailOrPhoto(idName)) {
-            adaptImageTint(view, idName)
+            adaptImageTint(view)
         }
 
-        // 4. Hook RecyclerViews so dynamically bound items also get light skin
-        if (view is RecyclerView && view.getTag(ATTACH_HOOK_TAG) != true) {
-            view.setTag(ATTACH_HOOK_TAG, true)
-            view.addOnChildAttachStateChangeListener(object : RecyclerView.OnChildAttachStateChangeListener {
-                override fun onChildViewAttachedToWindow(child: View) {
-                    if (isLight(child.context)) {
-                        applyLightTree(child, onAccentSurface = false)
-                    }
-                }
-                override fun onChildViewDetachedFromWindow(child: View) {}
-            })
-        }
+        hookRecyclerView(view)
 
-        // 5. Recurse into children
         if (view is ViewGroup) {
             for (i in 0 until view.childCount) {
                 applyLightTree(view.getChildAt(i), childOnAccent)
@@ -238,6 +408,11 @@ object ThemeHelper {
 
     private fun isColoredActionOrBadge(idName: String, view: View): Boolean {
         val lower = idName.lowercase()
+        val bgDraw = view.background
+        if (bgDraw is GradientDrawable) {
+            val cols = try { bgDraw.colors } catch (_: Exception) { null }
+            if (cols != null && cols.any { Color.blue(it) > 190 && Color.red(it) < 85 }) return true
+        }
         if (lower.contains("badge") ||
             lower.contains("iconcircle") ||
             lower.contains("iconbg") ||
@@ -245,6 +420,12 @@ object ThemeHelper {
             lower.contains("cardicon") ||
             lower.contains("avatar") ||
             lower.contains("playbadge") ||
+            lower.contains("hubtab") ||
+            lower.contains("hubmode") ||
+            lower.contains("hubtbpct") ||
+            lower.contains("hubtbcopy") ||
+            lower.contains("hublinkfetch") ||
+            lower.contains("hublinkupload") ||
             lower.contains("uploaded") ||
             lower.contains("selectcheck") ||
             lower.contains("selectbox") ||
@@ -265,32 +446,39 @@ object ThemeHelper {
     private fun isThumbnailOrPhoto(idName: String): Boolean {
         val lower = idName.lowercase()
         return lower.contains("thumb") || lower.contains("photo") || lower.contains("image") ||
-            lower.contains("preview") || lower.contains("cover") || lower.contains("lficon") || lower.contains("ogicon") || lower.contains("aficon") || lower.contains("zipentryicon") || lower.contains("fileicon")
+            lower.contains("preview") || lower.contains("cover") || lower.contains("lficon") ||
+            lower.contains("ogicon") || lower.contains("aficon") || lower.contains("zipentryicon") ||
+            lower.contains("fileicon")
     }
 
     private fun adaptBackground(view: View, idName: String, density: Float) {
         val lower = idName.lowercase()
 
-        // Explicit well-known containers
         when (idName) {
             "mainRoot", "mainContentRoot" -> {
                 view.setBackgroundColor(BG_LIGHT)
                 return
             }
             "floatingNavBar" -> {
-                view.background = roundedRect(SURFACE_LIGHT, 28f * density)
+                view.background = roundedRect(0xFFF8FAFF.toInt(), 30f * density, BORDER_LIGHT, (density * 1f).toInt().coerceAtLeast(1))
                 return
             }
             "homeStorageSummaryCard", "liveTransferCard", "lfPermBanner", "lfPasteBar", "aiGalleryBanner" -> {
-                view.background = roundedRect(SURFACE_LIGHT, 20f * density)
+                view.background = GradientDrawable(
+                    GradientDrawable.Orientation.TL_BR,
+                    intArrayOf(0xFFDCEEFF.toInt(), 0xFFEDE8FF.toInt(), 0xFFD9F7EF.toInt())
+                ).apply {
+                    cornerRadius = 22f * density
+                    setStroke((density * 1f).toInt().coerceAtLeast(1), 0xFFC9DCF7.toInt())
+                }
                 return
             }
             "homeSearchBar", "searchBar" -> {
-                view.background = roundedRect(SURFACE_TONAL_LIGHT, 22f * density)
+                view.background = roundedRect(SURFACE_TONAL_LIGHT, 22f * density, 0xFFCFE0F7.toInt(), (density * 1f).toInt().coerceAtLeast(1))
                 return
             }
             "searchToggleBtn", "settingsBtn" -> {
-                view.background = roundedRect(SURFACE_LIGHT, 20f * density)
+                view.background = roundedRect(0xFFDDF2FF.toInt(), 20f * density)
                 return
             }
             "albumHeaderRoot" -> {
@@ -298,12 +486,12 @@ object ThemeHelper {
                 return
             }
             "lfSelectionDock", "selectionBar", "lfScrollTopPill", "scrollTopPill" -> {
-                view.background = roundedRect(SURFACE_LIGHT, 22f * density)
+                view.background = roundedRect(SURFACE_LIGHT, 22f * density, BORDER_LIGHT, (density * 1f).toInt().coerceAtLeast(1))
                 return
             }
             "homeSummaryPctBadge", "storageLivePill", "lfSelectAllBtn", "lfPasteCancelBtn",
             "albumSelectAllBtn", "albumDownloadAllBtn", "albumCollapseBtn" -> {
-                view.background = roundedRect(SURFACE_TONAL_LIGHT, 16f * density)
+                view.background = roundedRect(0xFFDDF2FF.toInt(), 16f * density)
                 return
             }
         }
@@ -312,54 +500,76 @@ object ThemeHelper {
             val bg = view.cardBackgroundColor.defaultColor
             if (isDarkColor(bg) && bg != Color.TRANSPARENT) {
                 view.setCardBackgroundColor(SURFACE_LIGHT)
-                if (view.strokeWidth > 0) {
-                    view.strokeColor = BORDER_LIGHT
-                }
+                if (view.strokeWidth > 0) view.strokeColor = BORDER_LIGHT
             }
             return
         }
 
         val bg = view.background ?: return
-        if (bg is ColorDrawable) {
-            val c = bg.color
-            if (c in DARK_BG_COLORS || (Color.alpha(c) >= 220 && isDarkColor(c))) {
-                view.setBackgroundColor(if (lower.contains("card") || lower.contains("row") || lower.contains("toolbar")) SURFACE_LIGHT else BG_LIGHT)
+        when (bg) {
+            is ColorDrawable -> {
+                val c = bg.color
+                if (c in DARK_BG_COLORS || (Color.alpha(c) >= 180 && isDarkColorValue(c))) {
+                    view.setBackgroundColor(
+                        if (lower.contains("card") || lower.contains("row") || lower.contains("toolbar")) SURFACE_LIGHT
+                        else BG_LIGHT
+                    )
+                }
             }
-            return
-        }
-
-        // Handle dark drawable resources by matching container roles
-        if (lower.contains("search") && view is ViewGroup) {
-            view.background = roundedRect(SURFACE_TONAL_LIGHT, 20f * density)
-        } else if (lower.contains("card") || lower.contains("storageact") || lower.contains("row") || lower.contains("panel") || lower.contains("banner")) {
-            if (bg is GradientDrawable) {
-                view.background = roundedRect(SURFACE_LIGHT, 16f * density)
+            is GradientDrawable -> {
+                val c = try { bg.color?.defaultColor } catch (_: Exception) { null }
+                val colors = try { bg.colors } catch (_: Exception) { null }
+                val isDarkGrad = colors != null && colors.isNotEmpty() && colors.all { isDarkColorValue(it) }
+                val isDarkSolid = c != null && isDarkColorValue(c)
+                if (isDarkGrad || isDarkSolid) {
+                    val mutated = bg.mutate() as? GradientDrawable
+                    if (mutated != null) {
+                        val target = when {
+                            lower.contains("chip") || lower.contains("pill") || lower.contains("tab") || lower.contains("btn") ->
+                                M3_LIGHT_CONTAINERS[(idName.hashCode() and 0x7FFFFFFF) % M3_LIGHT_CONTAINERS.size]
+                            lower.contains("search") -> SURFACE_TONAL_LIGHT
+                            lower.contains("card") || lower.contains("row") || lower.contains("panel") ||
+                                lower.contains("banner") || lower.contains("storageact") || lower.contains("toolbar") ->
+                                SURFACE_LIGHT
+                            else -> BG_LIGHT
+                        }
+                        if (isDarkGrad) mutated.colors = intArrayOf(target, target)
+                        else mutated.setColor(target)
+                        if (target == SURFACE_LIGHT) {
+                            mutated.setStroke((density * 1f).toInt().coerceAtLeast(1), BORDER_LIGHT)
+                        }
+                    }
+                }
             }
-        } else if (bg is GradientDrawable && isDarkGradientContainer(view, lower)) {
-            view.background = ColorDrawable(BG_LIGHT)
+            is RippleDrawable -> {
+                for (i in 0 until bg.numberOfLayers) {
+                    val layer = bg.getDrawable(i)
+                    if (layer is GradientDrawable) {
+                        val c = try { layer.color?.defaultColor } catch (_: Exception) { null }
+                        val colors = try { layer.colors } catch (_: Exception) { null }
+                        val isDarkGrad = colors != null && colors.isNotEmpty() && colors.all { isDarkColorValue(it) }
+                        val isDarkSolid = c != null && isDarkColorValue(c)
+                        if (isDarkGrad || isDarkSolid) {
+                            val m = layer.mutate() as? GradientDrawable ?: continue
+                            val tint = M3_LIGHT_CONTAINERS[(idName.hashCode() and 0x7FFFFFFF) % M3_LIGHT_CONTAINERS.size]
+                            if (isDarkGrad) m.colors = intArrayOf(SURFACE_LIGHT, tint)
+                            else m.setColor(SURFACE_LIGHT)
+                            m.setStroke((density * 1f).toInt().coerceAtLeast(1), BORDER_LIGHT)
+                        }
+                    }
+                }
+            }
         }
     }
 
-    private fun isDarkGradientContainer(view: View, lower: String): Boolean {
-        if (view.parent != null && view.id == View.NO_ID) {
-            val p = view.parent
-            if (p is View && p.id == android.R.id.content) return true
-        }
-        return lower.contains("root") || lower.contains("toolbar") || lower.contains("header")
-    }
-
-    private fun adaptTextColors(tv: TextView, idName: String) {
+    private fun adaptTextColors(tv: TextView) {
         val c = tv.currentTextColor
         val alpha = Color.alpha(c)
-        if (alpha == 0) return
-
-        // Preserve saturated accent colors (blue, green, amber, red, purple)
-        if (isSaturatedColor(c)) return
+        if (alpha == 0 || isSaturatedColor(c)) return
 
         val lum = luminance(c)
         if (lum > 0.72) {
-            // White / bright text on dark background -> primary or secondary dark text on light background
-            tv.setTextColor(if (alpha >= 230) TEXT_PRIMARY_LIGHT else TEXT_SECONDARY_LIGHT)
+            tv.setTextColor(if (alpha >= 225) TEXT_PRIMARY_LIGHT else TEXT_SECONDARY_LIGHT)
         } else if (lum > 0.45 && alpha < 235) {
             tv.setTextColor(TEXT_SECONDARY_LIGHT)
         } else if (c == 0xFF8B9CB0.toInt() || c == 0xFFCBD5E1.toInt() || c == 0xFFB8C7D9.toInt() || c == 0xFF94A3B8.toInt()) {
@@ -374,7 +584,7 @@ object ThemeHelper {
         }
     }
 
-    private fun adaptImageTint(iv: ImageView, idName: String) {
+    private fun adaptImageTint(iv: ImageView) {
         val tint = iv.imageTintList?.defaultColor ?: return
         if (isSaturatedColor(tint)) return
         if (luminance(tint) > 0.65) {

@@ -68,7 +68,7 @@
             android:paddingStart="12dp"
             android:paddingEnd="12dp"
             android:background="@drawable/bg_pill_chip"
-            android:textColor="#FCA5A5"
+            android:textColor="@color/error"
             android:textSize="12sp"
             android:textStyle="bold"
             android:text="Empty All"

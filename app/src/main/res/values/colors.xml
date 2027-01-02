@@ -1,27 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Brand -->
-    <color name="primary">#2AABEE</color>
-    <color name="primary_dark">#1D8FD0</color>
-    <color name="primary_light">#E3F4FD</color>
-    <color name="accent">#00D4A8</color>
-    <color name="accent_dark">#00B893</color>
+    <color name="primary">#1E88E5</color>
+    <color name="primary_dark">#1565C0</color>
+    <color name="primary_light">#D8F1FF</color>
+    <color name="accent">#00BFA5</color>
+    <color name="accent_dark">#00897B</color>
     <color name="white">#FFFFFF</color>
     <color name="black">#000000</color>
 
     <!-- Premium gradients -->
-    <color name="grad_start">#2AABEE</color>
-    <color name="grad_mid">#6C5CE7</color>
-    <color name="grad_end">#00D4A8</color>
+    <color name="grad_start">#2196F3</color>
+    <color name="grad_mid">#7C4DFF</color>
+    <color name="grad_end">#00BFA5</color>
 
-    <!-- Light surfaces -->
-    <color name="bg_light">#F6F8FB</color>
+    <!-- Material 3 Colorful Light surfaces -->
+    <color name="bg_light">#F0F4FF</color>
     <color name="surface_light">#FFFFFF</color>
-    <color name="text_primary_light">#0F1620</color>
-    <color name="text_secondary_light">#5A6B7E</color>
-    <color name="divider_light">#E8ECF2</color>
+    <color name="text_primary_light">#0F172A</color>
+    <color name="text_secondary_light">#43536B</color>
+    <color name="divider_light">#D8E2F2</color>
 
-    <!-- Dark surfaces - refined for v18.5 (deeper, more premium) -->
+    <!-- Dark surfaces -->
     <color name="bg_dark">#070B12</color>
     <color name="surface_dark">#0A1018</color>
     <color name="surface_dark_2">#121A26</color>
@@ -34,29 +34,40 @@
     <color name="surface_amoled">#080808</color>
 
     <!-- Category colors -->
-    <color name="cat_media">#FF7043</color>
+    <color name="cat_media">#FF6D3F</color>
     <color name="cat_video">#7C4DFF</color>
     <color name="cat_audio">#FFB300</color>
     <color name="cat_zip">#5C6BC0</color>
-    <color name="cat_doc">#26A69A</color>
+    <color name="cat_doc">#00A896</color>
     <color name="cat_album">#EC407A</color>
-    <color name="cat_all">#2AABEE</color>
+    <color name="cat_all">#1E88E5</color>
 
-    <color name="thumb_placeholder">#E9EEF5</color>
-    <color name="shimmer_base">#E2E8F0</color>
-    <color name="shimmer_highlight">#F1F5F9</color>
-    <color name="success">#22C55E</color>
-    <color name="error">#EF4444</color>
-    <color name="warn">#F59E0B</color>
+    <color name="thumb_placeholder">#E3ECFA</color>
+    <color name="shimmer_base">#DCE6F7</color>
+    <color name="shimmer_highlight">#F1F5FF</color>
+    <color name="success">#16A34A</color>
+    <color name="error">#E11D48</color>
+    <color name="warn">#D97706</color>
     <color name="fab_ripple">#33FFFFFF</color>
     <color name="semi_black">#B3000000</color>
-    <color name="blue_translucent">#332AABEE</color>
+    <color name="blue_translucent">#331E88E5</color>
 
-    <!-- New in 18.5 -->
-    <color name="glass_border">#00FFFFFF</color>
-    <color name="app_bg">#F4F7FB</color>
+    <!-- Semantic Day/Night tokens (Light defaults = Material 3 Colorful) -->
+    <color name="glass_border">#D4E0F5</color>
+    <color name="app_bg">#F0F4FF</color>
     <color name="sheet_nav_bg">#FFFFFF</color>
     <color name="card_elevated">#FFFFFF</color>
     <color name="overlay_scrim">#CC060B12</color>
-    <color name="selection_accent">#402AABEE</color>
+    <color name="selection_accent">#401E88E5</color>
+    <color name="tb_text_primary">#0F172A</color>
+    <color name="tb_text_secondary">#43536B</color>
+
+    <!-- Material 3 Colorful tonal containers (Light) -->
+    <color name="m3_surface_tonal">#E4ECFA</color>
+    <color name="m3_outline_soft">#D4E0F5</color>
+    <color name="m3_container_blue">#DDF2FF</color>
+    <color name="m3_container_mint">#D7F7EE</color>
+    <color name="m3_container_violet">#ECE6FF</color>
+    <color name="m3_container_amber">#FFF1D6</color>
+    <color name="m3_container_rose">#FFE4EC</color>
 </resources>

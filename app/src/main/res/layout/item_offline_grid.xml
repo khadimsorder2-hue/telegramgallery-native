@@ -7,7 +7,7 @@
     android:layout_margin="4dp"
     app:cardCornerRadius="16dp"
     app:cardElevation="0dp"
-    app:cardBackgroundColor="#121C28"
+    app:cardBackgroundColor="@color/card_elevated"
     app:strokeWidth="0dp"
     app:strokeColor="@android:color/transparent"
     android:foreground="?attr/selectableItemBackground">

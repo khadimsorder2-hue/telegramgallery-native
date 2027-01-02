@@ -152,7 +152,7 @@
                         android:gravity="center"
                         android:background="@drawable/bg_pill_dark"
                         android:text="📶 Wi-Fi"
-                        android:textColor="#E2E8F0"
+                        android:textColor="@color/tb_text_primary"
                         android:textSize="11.5sp"
                         android:textStyle="bold" />
 
@@ -166,7 +166,7 @@
                         android:gravity="center"
                         android:background="@drawable/bg_pill_dark"
                         android:text="📡 Hotspot"
-                        android:textColor="#E2E8F0"
+                        android:textColor="@color/tb_text_primary"
                         android:textSize="11.5sp"
                         android:textStyle="bold" />
 
@@ -378,7 +378,7 @@
                             android:paddingEnd="10dp"
                             android:background="@drawable/bg_pill_button_tonal"
                             android:text="➕ IP"
-                            android:textColor="@color/white"
+                            android:textColor="@color/tb_text_primary"
                             android:textSize="11.5sp"
                             android:textStyle="bold" />
                     </LinearLayout>
@@ -433,7 +433,7 @@
                         android:layout_marginEnd="6dp"
                         android:background="@drawable/bg_pill_button_tonal"
                         android:text="📋 Text"
-                        android:textColor="@color/white"
+                        android:textColor="@color/tb_text_primary"
                         android:textSize="12sp"
                         android:textStyle="bold" />
 
@@ -447,7 +447,7 @@
                         android:layout_marginEnd="6dp"
                         android:background="@drawable/bg_pill_button_tonal"
                         android:text="📱 Apps"
-                        android:textColor="@color/white"
+                        android:textColor="@color/tb_text_primary"
                         android:textSize="12sp"
                         android:textStyle="bold" />
 

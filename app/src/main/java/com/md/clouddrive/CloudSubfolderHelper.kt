@@ -287,4 +287,10 @@ object CloudSubfolderHelper {
             }
         }
     }
+
+    fun extractSubFolderFromCaption(caption: String?): String {
+        if (caption.isNullOrBlank()) return ""
+        val m = Regex("""\[dir:/([^\]]+)\]""").find(caption) ?: return ""
+        return normalizePath(m.groupValues[1])
+    }
 }

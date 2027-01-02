@@ -5,7 +5,7 @@
     android:orientation="vertical"
     android:background="@drawable/bg_home_gradient">
 
-    <!-- Header -->
+    <!-- Clean Glass Header -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -37,17 +37,17 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Cloud Sync Hub"
+                android:text="TeraBox Sync Hub"
                 android:textSize="18.5sp"
                 android:textStyle="bold"
-                android:textColor="@color/text_primary_dark" />
+                android:textColor="@color/tb_text_primary" />
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Google Drive · TeraBox · Telegram (Ad-Free)"
+                android:text="Ad-Free TeraBox ⇄ Telegram Bridge"
                 android:textSize="11sp"
-                android:textColor="@color/text_secondary_dark" />
+                android:textColor="@color/tb_text_secondary" />
         </LinearLayout>
 
         <TextView
@@ -57,159 +57,168 @@
             android:gravity="center"
             android:paddingLeft="12dp"
             android:paddingRight="12dp"
-            android:background="@drawable/bg_subfolder_card"
+            android:background="@drawable/bg_tb_pill_idle"
             android:text="↻ Sync"
             android:textSize="12sp"
             android:textStyle="bold"
             android:textColor="@color/primary" />
     </LinearLayout>
 
-    <!-- 3-Cloud Live Status Strip -->
+    <!-- Premium TeraBox Storage Hero Card (Phone Memory / SD Card Style) -->
     <LinearLayout
+        android:id="@+id/hubCardTeraBox"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:paddingLeft="12dp"
-        android:paddingRight="12dp"
-        android:paddingTop="10dp"
-        android:paddingBottom="8dp">
+        android:layout_marginStart="12dp"
+        android:layout_marginEnd="12dp"
+        android:layout_marginTop="10dp"
+        android:layout_marginBottom="8dp"
+        android:background="@drawable/bg_tb_hero_card"
+        android:orientation="vertical"
+        android:padding="14dp"
+        android:clickable="true"
+        android:focusable="true">
 
         <LinearLayout
-            android:id="@+id/hubCardDrive"
-            android:layout_width="0dp"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:layout_marginEnd="6dp"
-            android:background="@drawable/bg_subfolder_card"
-            android:orientation="vertical"
-            android:padding="10dp">
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
 
             <TextView
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:background="@drawable/bg_tb_icon_badge"
+                android:gravity="center"
+                android:text="📦"
+                android:textSize="19sp" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:layout_marginStart="11dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="TeraBox Cloud"
+                    android:textSize="15sp"
+                    android:textStyle="bold"
+                    android:textColor="@color/tb_text_primary" />
+
+                <TextView
+                    android:id="@+id/hubTeraBoxStatus"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="1dp"
+                    android:maxLines="1"
+                    android:ellipsize="end"
+                    android:text="Tap to sign in (multi-mirror)"
+                    android:textSize="11.5sp"
+                    android:textColor="@color/primary" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/hubTbPctBadge"
                 android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="☁️ Drive"
-                android:textSize="13sp"
-                android:textStyle="bold"
-                android:textColor="@color/text_primary_dark" />
-
-            <TextView
-                android:id="@+id/hubDriveStatus"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:maxLines="1"
-                android:ellipsize="end"
+                android:layout_height="26dp"
+                android:gravity="center"
+                android:paddingLeft="11dp"
+                android:paddingRight="11dp"
+                android:background="@drawable/bg_tb_pill_active"
                 android:text="Connect"
-                android:textSize="10.5sp"
-                android:textColor="@color/text_secondary_dark" />
+                android:textSize="11sp"
+                android:textStyle="bold"
+                android:textColor="@color/white" />
         </LinearLayout>
 
+        <ProgressBar
+            android:id="@+id/hubTbHeroBar"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="match_parent"
+            android:layout_height="7dp"
+            android:layout_marginTop="11dp"
+            android:max="100"
+            android:progress="0"
+            android:progressDrawable="@drawable/bg_progress_modern" />
+
         <LinearLayout
-            android:id="@+id/hubCardTeraBox"
-            android:layout_width="0dp"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:layout_marginEnd="6dp"
-            android:background="@drawable/bg_subfolder_card"
-            android:orientation="vertical"
-            android:padding="10dp">
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:layout_marginTop="6dp">
 
             <TextView
-                android:layout_width="wrap_content"
+                android:id="@+id/hubTbUsageTv"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:text="📦 TeraBox"
-                android:textSize="13sp"
-                android:textStyle="bold"
-                android:textColor="@color/text_primary_dark" />
-
-            <TextView
-                android:id="@+id/hubTeraBoxStatus"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
+                android:layout_weight="1"
+                android:text="1024 GB Free Tier · Ad-Free"
+                android:textSize="11.5sp"
+                android:textColor="@color/tb_text_secondary"
                 android:maxLines="1"
-                android:ellipsize="end"
-                android:text="Sign in"
-                android:textSize="10.5sp"
-                android:textColor="@color/text_secondary_dark" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:id="@+id/hubCardTelegram"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:background="@drawable/bg_subfolder_card"
-            android:orientation="vertical"
-            android:padding="10dp">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="✈️ Telegram"
-                android:textSize="13sp"
-                android:textStyle="bold"
-                android:textColor="@color/text_primary_dark" />
+                android:ellipsize="end" />
 
             <TextView
                 android:id="@+id/hubTelegramStatus"
-                android:layout_width="match_parent"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:maxLines="1"
-                android:ellipsize="end"
-                android:text="Unlimited"
-                android:textSize="10.5sp"
+                android:text="✈️ TG Unlimited"
+                android:textSize="11sp"
+                android:textStyle="bold"
                 android:textColor="#22C55E" />
         </LinearLayout>
     </LinearLayout>
 
-    <!-- 3 Mode Pill Tabs -->
+    <!-- Active / Idle Segmented Pill Tabs -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
         android:paddingLeft="12dp"
         android:paddingRight="12dp"
-        android:paddingBottom="8dp">
+        android:paddingBottom="10dp">
 
         <TextView
             android:id="@+id/hubTabSync"
             android:layout_width="0dp"
-            android:layout_height="36dp"
+            android:layout_height="38dp"
             android:layout_weight="1"
             android:layout_marginEnd="6dp"
             android:gravity="center"
-            android:background="@drawable/bg_subfolder_card"
+            android:background="@drawable/bg_tb_pill_active"
             android:text="🔄 Sync"
             android:textSize="12.5sp"
             android:textStyle="bold"
-            android:textColor="@color/primary" />
+            android:textColor="@color/white" />
 
         <TextView
             android:id="@+id/hubTabTeraBox"
             android:layout_width="0dp"
-            android:layout_height="36dp"
+            android:layout_height="38dp"
             android:layout_weight="1"
             android:layout_marginEnd="6dp"
             android:gravity="center"
-            android:background="@drawable/bg_subfolder_card"
-            android:text="📦 TeraBox"
+            android:background="@drawable/bg_tb_pill_idle"
+            android:text="📦 Files"
             android:textSize="12.5sp"
             android:textStyle="bold"
-            android:textColor="@color/text_secondary_dark" />
+            android:textColor="@color/tb_text_secondary" />
 
         <TextView
             android:id="@+id/hubTabLink"
             android:layout_width="0dp"
-            android:layout_height="36dp"
+            android:layout_height="38dp"
             android:layout_weight="1"
             android:gravity="center"
-            android:background="@drawable/bg_subfolder_card"
-            android:text="🔗 TB Link"
+            android:background="@drawable/bg_tb_pill_idle"
+            android:text="🔗 Share Link"
             android:textSize="12.5sp"
             android:textStyle="bold"
-            android:textColor="@color/text_secondary_dark" />
+            android:textColor="@color/tb_text_secondary" />
     </LinearLayout>
 
     <!-- TAB 0: SYNC & TRANSFER ROUTES -->
@@ -223,17 +232,19 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:paddingLeft="14dp"
-            android:paddingRight="14dp"
-            android:paddingBottom="16dp">
+            android:paddingLeft="12dp"
+            android:paddingRight="12dp"
+            android:paddingBottom="18dp">
 
-            <!-- Copy / Move Mode Selector -->
+            <!-- Copy / Move Segmented Switch -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="horizontal"
                 android:gravity="center_vertical"
-                android:layout_marginBottom="10dp">
+                android:layout_marginBottom="12dp"
+                android:paddingLeft="4dp"
+                android:paddingRight="4dp">
 
                 <TextView
                     android:layout_width="0dp"
@@ -242,34 +253,34 @@
                     android:text="Transfer Mode"
                     android:textSize="13sp"
                     android:textStyle="bold"
-                    android:textColor="@color/text_primary_dark" />
+                    android:textColor="@color/tb_text_primary" />
 
                 <TextView
                     android:id="@+id/hubModeCopyBtn"
                     android:layout_width="wrap_content"
                     android:layout_height="32dp"
                     android:gravity="center"
-                    android:paddingLeft="14dp"
-                    android:paddingRight="14dp"
+                    android:paddingLeft="15dp"
+                    android:paddingRight="15dp"
                     android:layout_marginEnd="6dp"
-                    android:background="@drawable/bg_subfolder_card"
+                    android:background="@drawable/bg_tb_pill_active"
                     android:text="📋 Copy"
                     android:textSize="12sp"
                     android:textStyle="bold"
-                    android:textColor="@color/primary" />
+                    android:textColor="@color/white" />
 
                 <TextView
                     android:id="@+id/hubModeMoveBtn"
                     android:layout_width="wrap_content"
                     android:layout_height="32dp"
                     android:gravity="center"
-                    android:paddingLeft="14dp"
-                    android:paddingRight="14dp"
-                    android:background="@drawable/bg_subfolder_card"
+                    android:paddingLeft="15dp"
+                    android:paddingRight="15dp"
+                    android:background="@drawable/bg_tb_pill_idle"
                     android:text="✂️ Move"
                     android:textSize="12sp"
                     android:textStyle="bold"
-                    android:textColor="@color/text_secondary_dark" />
+                    android:textColor="@color/tb_text_secondary" />
             </LinearLayout>
 
             <!-- Route 1: Whole TeraBox -> Telegram -->
@@ -278,160 +289,206 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="10dp"
-                android:background="@drawable/bg_subfolder_card"
-                android:orientation="vertical"
+                android:background="@drawable/bg_tb_hero_card"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
                 android:padding="14dp">
+
+                <TextView
+                    android:layout_width="42dp"
+                    android:layout_height="42dp"
+                    android:background="@drawable/bg_tb_icon_badge"
+                    android:gravity="center"
+                    android:text="📦"
+                    android:textSize="19sp" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical"
+                    android:layout_marginStart="12dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="TeraBox Whole Drive → Telegram"
+                        android:textSize="14.5sp"
+                        android:textStyle="bold"
+                        android:textColor="@color/tb_text_primary" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:text="Ad-free sync of all folders &amp; subfolders with &gt;1.95 GB auto-split and resume."
+                        android:textSize="11.5sp"
+                        android:textColor="@color/tb_text_secondary" />
+                </LinearLayout>
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="📦 TeraBox Whole Drive → Telegram"
-                    android:textSize="15sp"
-                    android:textStyle="bold"
-                    android:textColor="@color/text_primary_dark" />
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:text="Ad-free sync of all TeraBox folders &amp; subfolders into Telegram with >1.95 GB auto-split."
-                    android:textSize="12sp"
-                    android:textColor="@color/text_secondary_dark" />
+                    android:text="›"
+                    android:textSize="22sp"
+                    android:textColor="@color/primary"
+                    android:layout_marginStart="8dp" />
             </LinearLayout>
 
-            <!-- Route 2: Google Drive <-> Telegram -->
-            <LinearLayout
-                android:id="@+id/hubRouteDriveTg"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="10dp"
-                android:background="@drawable/bg_subfolder_card"
-                android:orientation="vertical"
-                android:padding="14dp">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="☁️ Google Drive ↔ Telegram Bridge"
-                    android:textSize="15sp"
-                    android:textStyle="bold"
-                    android:textColor="@color/text_primary_dark" />
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:text="Copy, Move, or Whole Drive Sync between Google Drive and Telegram channels with 7-day resume."
-                    android:textSize="12sp"
-                    android:textColor="@color/text_secondary_dark" />
-            </LinearLayout>
-
-            <!-- Route 3: Dual Pane Local <-> Cloud -->
-            <LinearLayout
-                android:id="@+id/hubRouteDualPane"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="10dp"
-                android:background="@drawable/bg_subfolder_card"
-                android:orientation="vertical"
-                android:padding="14dp">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="⚡ Dual-Pane Transfer Hub"
-                    android:textSize="15sp"
-                    android:textStyle="bold"
-                    android:textColor="@color/text_primary_dark" />
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:text="Side-by-side Local Storage ↔ Telegram Cloud channel transfer manager."
-                    android:textSize="12sp"
-                    android:textColor="@color/text_secondary_dark" />
-            </LinearLayout>
-
-            <!-- Route 4: TeraBox Share Link -> Saved Messages -->
-            <LinearLayout
-                android:id="@+id/hubRouteLinkQuick"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:background="@drawable/bg_subfolder_card"
-                android:orientation="vertical"
-                android:padding="14dp">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="🔗 TeraBox Share Link → Telegram Saved"
-                    android:textSize="15sp"
-                    android:textStyle="bold"
-                    android:textColor="@color/text_primary_dark" />
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:text="Paste or share any TeraBox file/folder link to upload ad-free directly into Saved Messages subfolder."
-                    android:textSize="12sp"
-                    android:textColor="@color/text_secondary_dark" />
-            </LinearLayout>
-            <!-- Route 5: Telegram -> TeraBox (2-Way Upload, v36.8) -->
+            <!-- Route 2: Telegram -> TeraBox (2-Way Backup) -->
             <LinearLayout
                 android:id="@+id/hubRouteTgToTb"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
-                android:background="@drawable/bg_subfolder_card"
-                android:orientation="vertical"
+                android:layout_marginBottom="10dp"
+                android:background="@drawable/bg_tb_hero_card"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
                 android:padding="14dp">
+
+                <TextView
+                    android:layout_width="42dp"
+                    android:layout_height="42dp"
+                    android:background="@drawable/bg_tb_icon_badge"
+                    android:gravity="center"
+                    android:text="✈️"
+                    android:textSize="19sp" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical"
+                    android:layout_marginStart="12dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Telegram → TeraBox Backup"
+                        android:textSize="14.5sp"
+                        android:textStyle="bold"
+                        android:textColor="@color/tb_text_primary" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:text="2-way upload with 4 MB MD5 rapid-upload &amp; full subfolder structure."
+                        android:textSize="11.5sp"
+                        android:textColor="@color/tb_text_secondary" />
+                </LinearLayout>
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="✈️ Telegram → TeraBox Backup"
-                    android:textSize="15sp"
-                    android:textStyle="bold"
-                    android:textColor="@color/text_primary_dark" />
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:text="2-way upload from any Telegram channel or Saved Messages into TeraBox (preserves subfolders)."
-                    android:textSize="12sp"
-                    android:textColor="@color/text_secondary_dark" />
+                    android:text="›"
+                    android:textSize="22sp"
+                    android:textColor="@color/primary"
+                    android:layout_marginStart="8dp" />
             </LinearLayout>
 
-            <!-- Route 6: Direct Google Drive <-> TeraBox (v36.8) -->
+            <!-- Route 3: Share Link -> Saved Messages -->
             <LinearLayout
-                android:id="@+id/hubRouteDriveTbCross"
+                android:id="@+id/hubRouteLinkQuick"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
-                android:background="@drawable/bg_subfolder_card"
-                android:orientation="vertical"
+                android:layout_marginBottom="10dp"
+                android:background="@drawable/bg_tb_hero_card"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
                 android:padding="14dp">
+
+                <TextView
+                    android:layout_width="42dp"
+                    android:layout_height="42dp"
+                    android:background="@drawable/bg_tb_icon_badge"
+                    android:gravity="center"
+                    android:text="🔗"
+                    android:textSize="19sp" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical"
+                    android:layout_marginStart="12dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Share Link → Saved Messages"
+                        android:textSize="14.5sp"
+                        android:textStyle="bold"
+                        android:textColor="@color/tb_text_primary" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:text="Paste or share any TeraBox link to stream ad-free or save straight to TG."
+                        android:textSize="11.5sp"
+                        android:textColor="@color/tb_text_secondary" />
+                </LinearLayout>
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="☁️↔📦 Google Drive ↔ TeraBox Direct"
-                    android:textSize="15sp"
-                    android:textStyle="bold"
-                    android:textColor="@color/text_primary_dark" />
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:text="Direct cross-cloud Copy/Move between Google Drive and TeraBox with Doze-safe Foreground Service."
-                    android:textSize="12sp"
-                    android:textColor="@color/text_secondary_dark" />
+                    android:text="›"
+                    android:textSize="22sp"
+                    android:textColor="@color/primary"
+                    android:layout_marginStart="8dp" />
             </LinearLayout>
 
+            <!-- Route 4: Dual-Pane Local <-> Cloud -->
+            <LinearLayout
+                android:id="@+id/hubRouteDualPane"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_tb_hero_card"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:padding="14dp">
+
+                <TextView
+                    android:layout_width="42dp"
+                    android:layout_height="42dp"
+                    android:background="@drawable/bg_tb_icon_badge"
+                    android:gravity="center"
+                    android:text="⚡"
+                    android:textSize="19sp" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical"
+                    android:layout_marginStart="12dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Dual-Pane Transfer Hub"
+                        android:textSize="14.5sp"
+                        android:textStyle="bold"
+                        android:textColor="@color/tb_text_primary" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:text="Side-by-side Local Storage ⇄ Telegram / TeraBox file manager."
+                        android:textSize="11.5sp"
+                        android:textColor="@color/tb_text_secondary" />
+                </LinearLayout>
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="›"
+                    android:textSize="22sp"
+                    android:textColor="@color/primary"
+                    android:layout_marginStart="8dp" />
+            </LinearLayout>
         </LinearLayout>
     </ScrollView>
 
@@ -469,9 +526,9 @@
                 android:layout_height="30dp"
                 android:layout_marginEnd="6dp"
                 android:gravity="center"
-                android:paddingLeft="9dp"
-                android:paddingRight="9dp"
-                android:background="@drawable/bg_subfolder_card"
+                android:paddingLeft="10dp"
+                android:paddingRight="10dp"
+                android:background="@drawable/bg_tb_pill_idle"
                 android:text="+ Folder"
                 android:textSize="11.5sp"
                 android:textStyle="bold"
@@ -482,7 +539,7 @@
                 android:layout_width="34dp"
                 android:layout_height="30dp"
                 android:layout_marginEnd="6dp"
-                android:background="@drawable/bg_subfolder_card"
+                android:background="@drawable/bg_tb_pill_idle"
                 android:src="@drawable/ic_grid_3"
                 android:padding="5dp"
                 android:tint="@color/primary"
@@ -495,14 +552,13 @@
                 android:gravity="center"
                 android:paddingLeft="10dp"
                 android:paddingRight="10dp"
-                android:background="@drawable/bg_subfolder_card"
+                android:background="@drawable/bg_tb_pill_idle"
                 android:text="⬅ Up"
                 android:textSize="11.5sp"
                 android:textStyle="bold"
-                android:textColor="@color/text_primary_dark" />
+                android:textColor="@color/tb_text_primary" />
         </LinearLayout>
 
-        <!-- In-Folder Search & Select All Bar (v36.6) -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -515,26 +571,26 @@
             <EditText
                 android:id="@+id/hubTbSearchInput"
                 android:layout_width="0dp"
-                android:layout_height="34dp"
+                android:layout_height="36dp"
                 android:layout_weight="1"
                 android:layout_marginEnd="6dp"
-                android:background="@drawable/bg_subfolder_card"
+                android:background="@drawable/bg_tb_pill_idle"
                 android:hint="Search this folder…"
-                android:textColor="@color/text_primary_dark"
-                android:textColorHint="@color/text_secondary_dark"
+                android:textColor="@color/tb_text_primary"
+                android:textColorHint="@color/tb_text_secondary"
                 android:textSize="12sp"
                 android:singleLine="true"
-                android:paddingLeft="10dp"
-                android:paddingRight="10dp" />
+                android:paddingLeft="12dp"
+                android:paddingRight="12dp" />
 
             <TextView
                 android:id="@+id/hubTbSelectAllBtn"
                 android:layout_width="wrap_content"
-                android:layout_height="34dp"
+                android:layout_height="36dp"
                 android:gravity="center"
-                android:paddingLeft="10dp"
-                android:paddingRight="10dp"
-                android:background="@drawable/bg_subfolder_card"
+                android:paddingLeft="12dp"
+                android:paddingRight="12dp"
+                android:background="@drawable/bg_tb_pill_idle"
                 android:text="Select All"
                 android:textSize="11.5sp"
                 android:textStyle="bold"
@@ -554,8 +610,8 @@
             android:layout_weight="1"
             android:gravity="center"
             android:padding="24dp"
-            android:text="Tap 📦 TeraBox above to Sign in with Google"
-            android:textColor="@color/text_secondary_dark"
+            android:text="Tap TeraBox Cloud above to Sign in with Google"
+            android:textColor="@color/tb_text_secondary"
             android:textSize="13.5sp"
             android:visibility="gone" />
 
@@ -568,23 +624,23 @@
             <TextView
                 android:id="@+id/hubTbCopyBtn"
                 android:layout_width="0dp"
-                android:layout_height="38dp"
+                android:layout_height="40dp"
                 android:layout_weight="1"
                 android:layout_marginEnd="6dp"
                 android:gravity="center"
-                android:background="@drawable/bg_subfolder_card"
+                android:background="@drawable/bg_tb_pill_active"
                 android:text="📤 Copy → TG"
                 android:textSize="12.5sp"
                 android:textStyle="bold"
-                android:textColor="@color/primary" />
+                android:textColor="@color/white" />
 
             <TextView
                 android:id="@+id/hubTbMoveBtn"
                 android:layout_width="0dp"
-                android:layout_height="38dp"
+                android:layout_height="40dp"
                 android:layout_weight="1"
                 android:gravity="center"
-                android:background="@drawable/bg_subfolder_card"
+                android:background="@drawable/bg_tb_pill_idle"
                 android:text="✂️ Move → TG"
                 android:textSize="12.5sp"
                 android:textStyle="bold"
@@ -592,11 +648,11 @@
 
             <TextView
                 android:id="@+id/hubTbDeleteBtn"
-                android:layout_width="42dp"
-                android:layout_height="38dp"
+                android:layout_width="44dp"
+                android:layout_height="40dp"
                 android:layout_marginStart="6dp"
                 android:gravity="center"
-                android:background="@drawable/bg_subfolder_card"
+                android:background="@drawable/bg_tb_pill_idle"
                 android:text="🗑️"
                 android:textSize="15sp" />
         </LinearLayout>
@@ -609,22 +665,22 @@
         android:layout_height="0dp"
         android:layout_weight="1"
         android:orientation="vertical"
-        android:paddingLeft="14dp"
-        android:paddingRight="14dp"
+        android:paddingLeft="12dp"
+        android:paddingRight="12dp"
         android:visibility="gone">
 
         <EditText
             android:id="@+id/hubLinkInput"
             android:layout_width="match_parent"
-            android:layout_height="44dp"
-            android:background="@drawable/bg_subfolder_card"
-            android:hint="Paste TeraBox share link (1024terabox.com/s/...)"
-            android:textColor="@color/text_primary_dark"
-            android:textColorHint="@color/text_secondary_dark"
+            android:layout_height="46dp"
+            android:background="@drawable/bg_tb_pill_idle"
+            android:hint="Paste any TeraBox share link (terabox.com/s/...)"
+            android:textColor="@color/tb_text_primary"
+            android:textColorHint="@color/tb_text_secondary"
             android:textSize="13sp"
             android:singleLine="true"
-            android:paddingLeft="12dp"
-            android:paddingRight="12dp" />
+            android:paddingLeft="14dp"
+            android:paddingRight="14dp" />
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -636,30 +692,30 @@
             <EditText
                 android:id="@+id/hubLinkPwdInput"
                 android:layout_width="0dp"
-                android:layout_height="40dp"
+                android:layout_height="42dp"
                 android:layout_weight="1"
                 android:layout_marginEnd="8dp"
-                android:background="@drawable/bg_subfolder_card"
+                android:background="@drawable/bg_tb_pill_idle"
                 android:hint="Passcode (optional)"
-                android:textColor="@color/text_primary_dark"
-                android:textColorHint="@color/text_secondary_dark"
+                android:textColor="@color/tb_text_primary"
+                android:textColorHint="@color/tb_text_secondary"
                 android:textSize="12.5sp"
                 android:singleLine="true"
-                android:paddingLeft="12dp"
-                android:paddingRight="12dp" />
+                android:paddingLeft="14dp"
+                android:paddingRight="14dp" />
 
             <TextView
                 android:id="@+id/hubLinkFetchBtn"
                 android:layout_width="wrap_content"
-                android:layout_height="40dp"
+                android:layout_height="42dp"
                 android:gravity="center"
-                android:paddingLeft="16dp"
-                android:paddingRight="16dp"
-                android:background="@drawable/bg_subfolder_card"
-                android:text="🔍 Fetch Ad-Free"
+                android:paddingLeft="18dp"
+                android:paddingRight="18dp"
+                android:background="@drawable/bg_tb_pill_active"
+                android:text="🔍 Fetch"
                 android:textSize="12.5sp"
                 android:textStyle="bold"
-                android:textColor="@color/primary" />
+                android:textColor="@color/white" />
         </LinearLayout>
 
         <LinearLayout
@@ -676,7 +732,7 @@
                 android:layout_weight="1"
                 android:text="Saves to: ⭐ Saved Messages › /TeraBox_Fetched"
                 android:textSize="11.5sp"
-                android:textColor="@color/text_secondary_dark" />
+                android:textColor="@color/tb_text_secondary" />
 
             <TextView
                 android:id="@+id/hubLinkSelectAllBtn"
@@ -684,9 +740,9 @@
                 android:layout_height="28dp"
                 android:layout_marginStart="8dp"
                 android:gravity="center"
-                android:paddingLeft="10dp"
-                android:paddingRight="10dp"
-                android:background="@drawable/bg_subfolder_card"
+                android:paddingLeft="12dp"
+                android:paddingRight="12dp"
+                android:background="@drawable/bg_tb_pill_idle"
                 android:text="All"
                 android:textSize="11sp"
                 android:textStyle="bold"
@@ -702,15 +758,15 @@
         <TextView
             android:id="@+id/hubLinkUploadBtn"
             android:layout_width="match_parent"
-            android:layout_height="42dp"
+            android:layout_height="44dp"
             android:layout_marginTop="8dp"
             android:layout_marginBottom="10dp"
             android:gravity="center"
-            android:background="@drawable/bg_subfolder_card"
+            android:background="@drawable/bg_tb_pill_active"
             android:text="🚀 Upload to Saved Messages Subfolder"
             android:textSize="13sp"
             android:textStyle="bold"
-            android:textColor="@color/primary"
+            android:textColor="@color/white"
             android:visibility="gone" />
     </LinearLayout>
 
@@ -720,7 +776,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_margin="10dp"
-        android:background="@drawable/bg_subfolder_card"
+        android:background="@drawable/bg_tb_hero_card"
         android:orientation="vertical"
         android:padding="12dp"
         android:visibility="gone">
@@ -738,7 +794,7 @@
                 android:layout_weight="1"
                 android:maxLines="1"
                 android:ellipsize="end"
-                android:textColor="@color/text_primary_dark"
+                android:textColor="@color/tb_text_primary"
                 android:textSize="13sp"
                 android:textStyle="bold" />
 
@@ -769,7 +825,7 @@
             android:layout_marginTop="4dp"
             android:maxLines="1"
             android:ellipsize="end"
-            android:textColor="@color/text_secondary_dark"
+            android:textColor="@color/tb_text_secondary"
             android:textSize="11sp" />
     </LinearLayout>
 </LinearLayout>

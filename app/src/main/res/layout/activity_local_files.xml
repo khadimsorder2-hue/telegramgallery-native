@@ -413,7 +413,7 @@
             android:layout_marginEnd="6dp"
             android:background="@drawable/bg_pill_button_tonal"
             android:text="@string/cancel"
-            android:textColor="@color/white"
+            android:textColor="@color/tb_text_primary"
             android:textSize="11.5sp"
             android:textStyle="bold" />
 
@@ -482,7 +482,7 @@
             android:layout_marginEnd="5dp"
             android:background="@drawable/bg_pill_button_tonal"
             android:text="@string/select_all"
-            android:textColor="@color/white"
+            android:textColor="@color/tb_text_primary"
             android:textSize="11.5sp"
             android:textStyle="bold" />
 
@@ -496,7 +496,7 @@
             android:layout_marginEnd="6dp"
             android:background="@drawable/bg_pill_button_tonal"
             android:text="Invert"
-            android:textColor="@color/white"
+            android:textColor="@color/tb_text_primary"
             android:textSize="11.5sp"
             android:textStyle="bold" />
 

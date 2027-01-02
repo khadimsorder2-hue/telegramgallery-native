@@ -14,7 +14,7 @@ import java.io.File
 /**
  * XFiles-Inspired Dual-Pane Cloud & Local Transfer Hub (v35.7):
  * - Left Pane: Local Storage (browse folders + multi-select)
- * - Right Pane: Telegram Cloud Channel/Subfolder OR Google Drive
+ * - Right Pane: Telegram Cloud Channel/Subfolder OR TeraBox
  * - 1-Tap Copy / Move across panes with Smart Conflict Resolution (Skip / Overwrite / Keep Both)
  */
 class DualPaneTransferActivity : AppCompatActivity() {
@@ -27,7 +27,7 @@ class DualPaneTransferActivity : AppCompatActivity() {
 
     private var localDir: File = LocalFileScanner.primaryRoot()
     private val selectedLocal = LinkedHashSet<String>()
-    private var destIsDrive = false
+    private var destIsTeraBox = false
     private var destChatId = 0L
     private var destFolderTitle = "Saved Messages"
     private var destSubPath = ""
@@ -111,7 +111,7 @@ class DualPaneTransferActivity : AppCompatActivity() {
         leftWrap.addView(leftScroll)
         split.addView(leftWrap)
 
-        // Right Pane: Cloud Destination (Telegram / Google Drive)
+        // Right Pane: Cloud Destination (Telegram / TeraBox)
         val rightWrap = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(panelBg)
@@ -224,11 +224,11 @@ class DualPaneTransferActivity : AppCompatActivity() {
 
     private fun renderDestPane(txtPrimary: Int, txtSec: Int) {
         val dp = resources.displayMetrics.density
-        destTitleTv.text = if (destIsDrive) "☁️ Google Drive (My Drive)"
+        destTitleTv.text = if (destIsTeraBox) "☁️ TeraBox (My Cloud)"
         else "✈️ $destFolderTitle${if (destSubPath.isNotBlank()) "/$destSubPath" else ""}"
         destList.removeAllViews()
 
-        if (destIsDrive) {
+        if (destIsTeraBox) {
             destList.addView(TextView(this).apply {
                 text = "Files sent here upload via 4 MB Resumable Upload with Duplicate Skip."
                 setTextColor(txtSec)
@@ -276,7 +276,7 @@ class DualPaneTransferActivity : AppCompatActivity() {
 
     private fun updateTransferButtonLabel() {
         val cnt = selectedLocal.size
-        val target = if (destIsDrive) "Google Drive" else "$destFolderTitle${if (destSubPath.isNotBlank()) "/$destSubPath" else ""}"
+        val target = if (destIsTeraBox) "TeraBox" else "$destFolderTitle${if (destSubPath.isNotBlank()) "/$destSubPath" else ""}"
         transferBtn.text = if (cnt == 0) "Tap files on Left → $target" else "📤 Send $cnt file(s) → $target"
     }
 
@@ -285,7 +285,7 @@ class DualPaneTransferActivity : AppCompatActivity() {
         val txtPrimary = if (isLight) ThemeHelper.TEXT_PRIMARY_LIGHT else Color.WHITE
         val txtSec = if (isLight) ThemeHelper.TEXT_SECONDARY_LIGHT else Color.parseColor("#94A3B8")
         val opts = mutableListOf(
-            PremiumSheet.OptionItem("Google Drive (My Drive)", "Upload directly to Google Drive", "☁️"),
+            PremiumSheet.OptionItem("TeraBox (My Cloud)", "Upload ad-free directly to TeraBox", "☁️"),
             PremiumSheet.OptionItem("Saved Messages", "Telegram default cloud", "✈️")
         )
         val folders = Prefs.folders(this)
@@ -294,21 +294,21 @@ class DualPaneTransferActivity : AppCompatActivity() {
         PremiumSheet.showOptions(this, "Choose Right Pane Destination", "Copy/Move target", "📂", opts) { idx ->
             when (idx) {
                 0 -> {
-                    if (!GoogleDriveClient.isConnected(this)) {
-                        GoogleDriveSetupActivity.open(this)
+                    if (!TeraBoxClient.isConnected(this)) {
+                        startActivity(Intent(this, TeraBoxWebLoginActivity::class.java))
                         return@showOptions
                     }
-                    destIsDrive = true
+                    destIsTeraBox = true
                 }
                 1 -> {
-                    destIsDrive = false
+                    destIsTeraBox = false
                     destChatId = 0L
                     destFolderTitle = "Saved Messages"
                     destSubPath = ""
                 }
                 else -> {
                     val f = folders[idx - 2]
-                    destIsDrive = false
+                    destIsTeraBox = false
                     destChatId = f.chatId
                     destFolderTitle = f.title
                     destSubPath = ""
@@ -332,18 +332,15 @@ class DualPaneTransferActivity : AppCompatActivity() {
             )
         ) { policyIdx ->
             val skipDup = (policyIdx == 0)
-            if (destIsDrive) {
-                PremiumToast.make(this, "Uploading ${files.size} file(s) to Google Drive…", Toast.LENGTH_SHORT).show()
+            if (destIsTeraBox) {
+                PremiumToast.make(this, "Uploading ${files.size} file(s) to TeraBox…", Toast.LENGTH_SHORT).show()
                 Thread {
-                    var ok = 0; var skipped = 0
+                    var ok = 0
                     for (f in files) {
-                        if (skipDup && GoogleDriveClient.existsInFolder(this, "root", f.name, f.length())) {
-                            skipped++; continue
-                        }
-                        if (GoogleDriveClient.resumableUploadFile(this, f, f.name, "application/octet-stream", "root") != null) ok++
+                        if (TeraBoxClient.uploadLocalFile(this, f, "/TeleCloud_Uploads", f.name, java.util.concurrent.atomic.AtomicBoolean(false)) { _, _ -> }) ok++
                     }
                     runOnUiThread {
-                        PremiumToast.make(this, "Google Drive: $ok uploaded, $skipped skipped", Toast.LENGTH_LONG).show()
+                        PremiumToast.make(this, "TeraBox: $ok / ${files.size} uploaded", Toast.LENGTH_LONG).show()
                     }
                 }.start()
             } else {

@@ -60,6 +60,9 @@ class TeraBoxVideoPlayerActivity : AppCompatActivity() {
     private lateinit var spinner: ProgressBar
     private lateinit var statusTv: TextView
     private val io = Executors.newSingleThreadExecutor()
+    private lateinit var retryBtn: TextView
+    private var retriedFreshLink = false
+    private var activeFsId = 0L
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -68,6 +71,7 @@ class TeraBoxVideoPlayerActivity : AppCompatActivity() {
         window.navigationBarColor = Color.BLACK
 
         val fsId = intent.getLongExtra("fs_id", 0L)
+        activeFsId = fsId
         val fileName = intent.getStringExtra("name").orEmpty().ifBlank { "TeraBox Video" }
         val remotePath = intent.getStringExtra("path").orEmpty()
         val fileSize = intent.getLongExtra("size", 0L)
@@ -154,8 +158,41 @@ class TeraBoxVideoPlayerActivity : AppCompatActivity() {
             setPadding((16 * dp).toInt(), (8 * dp).toInt(), (16 * dp).toInt(), 0)
             gravity = Gravity.CENTER
         }
+        retryBtn = TextView(this).apply {
+            text = "↻ Retry Fresh Link"
+            textSize = 12.5f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            setBackgroundResource(R.drawable.bg_tb_pill_active)
+            setPadding((16 * dp).toInt(), (8 * dp).toInt(), (16 * dp).toInt(), (8 * dp).toInt())
+            visibility = View.GONE
+            val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+            lp.topMargin = (12 * dp).toInt()
+            layoutParams = lp
+            setOnClickListener {
+                retriedFreshLink = true
+                visibility = View.GONE
+                spinner.visibility = View.VISIBLE
+                statusTv.text = "Refreshing stream link…"
+                io.execute {
+                    val fresh = TeraBoxClient.fetchDownloadLink(this@TeraBoxVideoPlayerActivity, activeFsId).orEmpty()
+                    runOnUiThread {
+                        if (isFinishing || isDestroyed) return@runOnUiThread
+                        if (fresh.isBlank()) {
+                            spinner.visibility = View.GONE
+                            statusTv.text = "⚠️ Stream link expired. Re-login to TeraBox."
+                            retryBtn.visibility = View.VISIBLE
+                        } else {
+                            player?.release()
+                            startExoPlayer(fresh)
+                        }
+                    }
+                }
+            }
+        }
         centerBox.addView(spinner)
         centerBox.addView(statusTv)
+        centerBox.addView(retryBtn)
         root.addView(centerBox)
 
         setContentView(root)
@@ -179,6 +216,7 @@ class TeraBoxVideoPlayerActivity : AppCompatActivity() {
         val host = TeraBoxClient.activeHost(this)
         val headers = HashMap<String, String>().apply {
             put("Referer", "$host/")
+            put("Origin", host)
             if (cookie.isNotBlank()) put("Cookie", cookie)
         }
         val dataSourceFactory = DefaultHttpDataSource.Factory()
@@ -211,8 +249,29 @@ class TeraBoxVideoPlayerActivity : AppCompatActivity() {
             }
 
             override fun onPlayerError(error: PlaybackException) {
+                if (!retriedFreshLink && activeFsId != 0L) {
+                    retriedFreshLink = true
+                    statusTv.visibility = View.VISIBLE
+                    statusTv.text = "Refreshing expired link…"
+                    io.execute {
+                        val fresh = TeraBoxClient.fetchDownloadLink(this@TeraBoxVideoPlayerActivity, activeFsId).orEmpty()
+                        runOnUiThread {
+                            if (isFinishing || isDestroyed) return@runOnUiThread
+                            if (fresh.isNotBlank() && fresh != streamUrl) {
+                                player?.release()
+                                startExoPlayer(fresh)
+                            } else {
+                                spinner.visibility = View.GONE
+                                statusTv.text = "⚠️ Stream error: ${error.localizedMessage ?: "Unsupported codec or expired link"}"
+                                retryBtn.visibility = View.VISIBLE
+                            }
+                        }
+                    }
+                    return
+                }
                 spinner.visibility = View.GONE
                 statusTv.visibility = View.VISIBLE
+                retryBtn.visibility = View.VISIBLE
                 statusTv.text = "⚠️ Stream error: ${error.localizedMessage ?: "Unsupported codec or expired link"}"
             }
         })
