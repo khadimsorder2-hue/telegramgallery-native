@@ -298,8 +298,8 @@ object Td {
         val q = query.trim()
         if (q.isEmpty() || !ensureReady(12)) return emptyList()
         val ids = LinkedHashSet<Long>()
-        cast<TdApi.Chats>(sendSync(TdApi.SearchChats(q, 50), 10))?.chatIds?.forEach { ids.add(it) }
-        cast<TdApi.Chats>(sendSync(TdApi.SearchChatsOnServer(q, 50), 10))?.chatIds?.forEach { ids.add(it) }
+        cast<TdApi.Chats>(sendSync(TdApi.SearchChats().apply { query = q; limit = 50 }, 10))?.chatIds?.forEach { ids.add(it) }
+        cast<TdApi.Chats>(sendSync(TdApi.SearchChatsOnServer().apply { query = q; limit = 50 }, 10))?.chatIds?.forEach { ids.add(it) }
         val out = mutableListOf<JoinedChat>()
         for (id in ids) {
             toJoinedChat(id)?.let { out.add(it) }

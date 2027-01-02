@@ -143,7 +143,7 @@ class StudioSmartCleanerActivity : AppCompatActivity() {
                 setTypeface(null, Typeface.BOLD)
                 setPadding(dp(12), dp(7), dp(12), dp(7))
                 setBackgroundResource(if (active) R.drawable.bg_btn_accent else R.drawable.bg_pill_chip)
-                setTextColor(if (active) Color.parseColor("#0B111A") else if (ThemeHelper.isLight(this)) ThemeHelper.TEXT_SECONDARY_LIGHT else Color.parseColor("#CBD5E1"))
+                setTextColor(if (active) Color.parseColor("#0B111A") else if (ThemeHelper.isLight(this@StudioSmartCleanerActivity)) ThemeHelper.TEXT_SECONDARY_LIGHT else Color.parseColor("#CBD5E1"))
                 layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
                     marginEnd = dp(8)
                 }
